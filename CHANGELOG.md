@@ -6,6 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [0.7.5](https://github.com/rokucommunity/promises/compare/0.7.4...v0.7.5) - 2026-12-11
+### Added
+ - Adds Types to BrsDoc comments on public functions ([#39](https://github.com/rokucommunity/promises/pull/39))
+### Changed
+ - Security enhancements ([#89](https://github.com/rokucommunity/promises/pull/89), [#91](https://github.com/rokucommunity/promises/pull/91), [#94](https://github.com/rokucommunity/promises/pull/94), [#95](https://github.com/rokucommunity/promises/pull/95), [#98](https://github.com/rokucommunity/promises/pull/98))
+ - upgrade to [@rokucommunity/bslint@0.8.49](https://github.com/rokucommunity/bslint/blob/v0.8.49/CHANGELOG.md#0849---2026-12-11). Notable changes since 0.8.46:
+     - Security enhancements ([#206](https://github.com/rokucommunity/bslint/pull/206), [#218](https://github.com/rokucommunity/bslint/pull/218), [#221](https://github.com/rokucommunity/bslint/pull/221), [#223](https://github.com/rokucommunity/bslint/pull/223), [#234](https://github.com/rokucommunity/bslint/pull/234), [#242](https://github.com/rokucommunity/bslint/pull/242), [#247](https://github.com/rokucommunity/bslint/pull/247), [#255](https://github.com/rokucommunity/bslint/pull/255))
+ - upgrade to [brighterscript@0.73.9](https://github.com/rokucommunity/brighterscript/blob/v0.73.9/CHANGELOG.md#0739---2026-12-11). Notable changes since 0.73.3:
+     - Security enhancements ([#1804](https://github.com/rokucommunity/brighterscript/pull/1804), [#1805](https://github.com/rokucommunity/brighterscript/pull/1805), [#1854](https://github.com/rokucommunity/brighterscript/pull/1854), [#1873](https://github.com/rokucommunity/brighterscript/pull/1873), [#1875](https://github.com/rokucommunity/brighterscript/pull/1875), [#1882](https://github.com/rokucommunity/brighterscript/pull/1882), [#1951](https://github.com/rokucommunity/brighterscript/pull/1951), [#1955](https://github.com/rokucommunity/brighterscript/pull/1955), [#1974](https://github.com/rokucommunity/brighterscript/pull/1974), [#2014](https://github.com/rokucommunity/brighterscript/pull/2014))
+ - upgrade to [roku-deploy@3.18.5](https://github.com/rokucommunity/roku-deploy/blob/v3.18.5/CHANGELOG.md#3185---2026-12-11). Notable changes since 3.18.4:
+     - Security enhancements ([#399](https://github.com/rokucommunity/roku-deploy/pull/399), [#401](https://github.com/rokucommunity/roku-deploy/pull/401), [#430](https://github.com/rokucommunity/roku-deploy/pull/430), [#439](https://github.com/rokucommunity/roku-deploy/pull/439), [#444](https://github.com/rokucommunity/roku-deploy/pull/444), [#460](https://github.com/rokucommunity/roku-deploy/pull/460), [#474](https://github.com/rokucommunity/roku-deploy/pull/474), [#480](https://github.com/rokucommunity/roku-deploy/pull/480))
+ - upgrade to [rooibos-roku@5.17.0](https://github.com/rokucommunity/rooibos/blob/v5.17.0/CHANGELOG.md#5170---2026-10-06). Notable changes since 5.16.5:
+     - Security enhancements ([#426](https://github.com/rokucommunity/rooibos/pull/426), [#429](https://github.com/rokucommunity/rooibos/pull/429), [#439](https://github.com/rokucommunity/rooibos/pull/439), [#444](https://github.com/rokucommunity/rooibos/pull/444), [#446](https://github.com/rokucommunity/rooibos/pull/446))
+ - upgrade to [ropm@0.11.12](https://github.com/rokucommunity/ropm/blob/v0.11.12/CHANGELOG.md#01112---2026-12-11). Notable changes since 0.11.11:
+     - Security enhancements ([#161](https://github.com/rokucommunity/ropm/pull/161), [#164](https://github.com/rokucommunity/ropm/pull/164), [#166](https://github.com/rokucommunity/ropm/pull/166), [#167](https://github.com/rokucommunity/ropm/pull/167), [#168](https://github.com/rokucommunity/ropm/pull/168), [#171](https://github.com/rokucommunity/ropm/pull/171))
+
+
+
 ## [0.7.4](https://github.com/rokucommunity/promises/compare/0.7.3...v0.7.4) - 2026-09-09
 ### Changed
  - upgrade to [@rokucommunity/bslint@0.8.46](https://github.com/rokucommunity/bslint/blob/master/CHANGELOG.md#0846---2026-09-09). Notable changes since 0.8.45:
