@@ -939,17 +939,19 @@ namespace promises.internal
             #if PROMISES_DEBUG
                 print "[promises.notify]", originalPromise.id, "calling callback for", newPromise.id
             #end if
+            'a wrong-number-of-params error (241) is recognized by being raised between `lineNumber` and its catch,
+            'rather than on exactly the next line, so tooling that injects statements (e.g. code coverage) doesn't break it
             lineNumber = -1
             try
                 '.then and .catch take one or two parameters (`promiseValue` and optional `context`)
                 if isThenOrCatch then
                     if hasContext then
                         try
-                            lineNumber = LINE_NUM + 1
+                            lineNumber = LINE_NUM
                             callbackResult = callback(promiseValue, context)
                         catch error
                             file = error.backtrace.peek()
-                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number = lineNumber then
+                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number > lineNumber and file.line_number < LINE_NUM then
                                 #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
                                     print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, promises.internal.wrongNumberOfParametersMessage)
                                 #else
@@ -963,11 +965,11 @@ namespace promises.internal
                         end try
                     else
                         try
-                            lineNumber = LINE_NUM + 1
+                            lineNumber = LINE_NUM
                             callbackResult = callback(promiseValue)
                         catch error
                             file = error.backtrace.peek()
-                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number = lineNumber then
+                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number > lineNumber and file.line_number < LINE_NUM then
                                 #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
                                     print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, promises.internal.wrongNumberOfParametersMessage)
                                 #else
@@ -985,11 +987,11 @@ namespace promises.internal
                 else
                     if hasContext then
                         try
-                            lineNumber = LINE_NUM + 1
+                            lineNumber = LINE_NUM
                             callbackResult = callback(context)
                         catch error
                             file = error.backtrace.peek()
-                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number = lineNumber then
+                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number > lineNumber and file.line_number < LINE_NUM then
                                 #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
                                     print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, promises.internal.wrongNumberOfParametersMessage)
                                 #else
@@ -1003,11 +1005,11 @@ namespace promises.internal
                         end try
                     else
                         try
-                            lineNumber = LINE_NUM + 1
+                            lineNumber = LINE_NUM
                             callbackResult = callback()
                         catch error
                             file = error.backtrace.peek()
-                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number = lineNumber then
+                            if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number > lineNumber and file.line_number < LINE_NUM then
                                 #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
                                     print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, promises.internal.wrongNumberOfParametersMessage)
                                 #else
