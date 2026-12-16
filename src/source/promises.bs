@@ -925,13 +925,13 @@ namespace promises.internal
         return (type(value) = "String" or type(value) = "roString") and value <> ""
     end function
 
-    ' Calls a listener's callback and returns its result, or a rejected promise if it crashed.
+    ' Recovers from a listener callback that was declared with the wrong number of params. Only called after the normal call
+    ' in `processPromiseListener` raised a wrong-number-of-params error (241), so it's allowed to be slow: correct callbacks
+    ' never get here. Returns the callback's result, or a rejected promise if nothing worked or the callback crashed.
     '
     ' .then/.catch callbacks take `(value, context)` and .finally callbacks take `(context)`, where `context` is only passed
-    ' if one was supplied. BrightScript can't tell us how many params a function declares, so we call it with the args we have
-    ' (the happy path, and the only attempt for a correctly declared callback). If that call raises a wrong-number-of-params
-    ' error (241), the callback was declared wrong, so we print a loud warning and retry with the other arg counts, counting
-    ' down and wrapping around to the max:
+    ' if one was supplied. BrightScript can't tell us how many params a function declares, so after the normal call (the
+    ' first arg count below) fails, we retry with the others, counting down and wrapping around to the max:
     '   .then/.catch with context:    (value, context) -> (value) -> ()
     '   .then/.catch without context: (value) -> () -> (value, 0)
     '   .finally with context:        (context) -> ()
@@ -939,12 +939,18 @@ namespace promises.internal
     ' Counting down means a no-param callback (the most common mistake) is found on the first retry, and a callback with
     ' optional params gets the most args it accepts. Each failed attempt costs an exception, so this is a last resort for
     ' buggy callbacks, never something to rely on. See "Callback parameters" in the README.
-    function callListenerCallback(storageItem as object, isThenOrCatch as boolean, promiseValue as dynamic) as dynamic
+    function recoverCallbackArity(storageItem as object, isThenOrCatch as boolean, promiseValue as dynamic, firstError as object) as dynamic
+        #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
+            print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, promises.internal.wrongNumberOfParametersMessage)
+        #else
+            print "[promises.error]: " promises.internal.formatStackTrace(firstError, promises.internal.wrongNumberOfParametersMessage)
+        #end if
+
         callback = storageItem.callback
         context = storageItem.context
         hasContext = promises.internal.isSet(context)
         if not hasContext then
-            context = 0 ' only passed during recovery. 0 works for numbers, boolean, object, dynamic. (does not work for string or function, but those are uncommon)
+            context = 0 ' 0 works for numbers, boolean, object, dynamic. (does not work for string or function, but those are uncommon)
         end if
         if isThenOrCatch then
             firstArg = promiseValue
@@ -953,16 +959,19 @@ namespace promises.internal
             firstArg = context
             maxArgCount = 1
         end if
+        'the arg count the normal call already tried
         argCount = maxArgCount
         if not hasContext then
             argCount--
         end if
 
         result = invalid
-        'one attempt per possible arg count. The last attempt always exits, so this can't loop forever
-        for attempt = 0 to maxArgCount
-            'a wrong-number-of-params error (241) is recognized by being raised between `lineNumber` and its catch,
-            'rather than on exactly the next line, so tooling that injects statements (e.g. code coverage) doesn't break it
+        'one attempt per remaining arg count. The last attempt always exits, so this can't loop forever
+        for attempt = 1 to maxArgCount
+            argCount--
+            if argCount < 0 then
+                argCount = maxArgCount
+            end if
             lineNumber = -1
             try
                 lineNumber = LINE_NUM
@@ -975,25 +984,22 @@ namespace promises.internal
                 end if
                 exit for
             catch error
-                frame = error.backtrace.peek()
-                isArityError = error.number = 241 and frame.filename = promises.internal.getLibPath() and frame.line_number > lineNumber and frame.line_number < LINE_NUM
-                if not isArityError or attempt = maxArgCount then
+                if not promises.internal.isOwnArityError(error, lineNumber, LINE_NUM) or attempt = maxArgCount then
                     promises.internal.logCrashIfEnabled(error)
                     result = promises.reject(error)
                     exit for
                 end if
-                #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
-                    print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, promises.internal.wrongNumberOfParametersMessage)
-                #else
-                    print "[promises.error]: " promises.internal.formatStackTrace(error, promises.internal.wrongNumberOfParametersMessage)
-                #end if
-                argCount--
-                if argCount < 0 then
-                    argCount = maxArgCount
-                end if
             end try
         end for
         return result
+    end function
+
+    ' Is this a wrong-number-of-params error (241) raised by our own call to a callback? Our call sits between `lineNumber`
+    ' and `catchLine` (rather than on exactly the next line, so tooling that injects statements, like code coverage, doesn't
+    ' break this). A 241 raised inside the callback itself has a different file or line, and must not be retried.
+    function isOwnArityError(error as object, lineNumber as integer, catchLine as integer) as boolean
+        frame = error.backtrace.peek()
+        return error.number = 241 and frame.filename = promises.internal.getLibPath() and frame.line_number > lineNumber and frame.line_number < catchLine
     end function
 
     ' Handle an individual promise listener
@@ -1007,7 +1013,45 @@ namespace promises.internal
             #if PROMISES_DEBUG
                 print "[promises.notify]", originalPromise.id, "calling callback for", newPromise.id
             #end if
-            callbackResult = promises.internal.callListenerCallback(storageItem, isThenOrCatch, promiseValue)
+            ' This is the hot path, so it's written for speed (benchmarked on device in rokucommunity/promises#71):
+            ' - nested ifs call the callback directly. Computing an arg count first or looping over attempts was slower
+            ' - the `isSet()` check is inlined: its two function calls were the biggest cost here
+            ' - recovering from a callback with the wrong signature lives in `recoverCallbackArity`, off the hot path
+            callback = storageItem.callback
+            context = storageItem.context
+            contextType = type(context)
+            hasContext = not ((contextType = "String" or contextType = "roString") and context = "__INVALID__") ' same as promises.internal.isSet(context)
+            lineNumber = -1
+            try
+                if isThenOrCatch then
+                    '.then and .catch callbacks take `promiseValue` and optional `context`
+                    if hasContext then
+                        lineNumber = LINE_NUM
+                        callbackResult = callback(promiseValue, context)
+                    else
+                        lineNumber = LINE_NUM
+                        callbackResult = callback(promiseValue)
+                    end if
+                else if hasContext then
+                    '.finally callbacks take optional `context`
+                    lineNumber = LINE_NUM
+                    callbackResult = callback(context)
+                else
+                    lineNumber = LINE_NUM
+                    callbackResult = callback()
+                end if
+            catch error
+                if promises.internal.isOwnArityError(error, lineNumber, LINE_NUM) then
+                    callbackResult = promises.internal.recoverCallbackArity(storageItem, isThenOrCatch, promiseValue, error)
+                else
+                    #if PROMISES_DEBUG
+                        print "[promises.notify]", originalPromise.id, "callback for", newPromise.id, "threw exception", error
+                    #end if
+                    promises.internal.logCrashIfEnabled(error)
+                    'the result is a rejected promise
+                    callbackResult = promises.reject(error)
+                end if
+            end try
         else
             'use the current promise value to pass to the next promise (this is a .catch handler)
             if originalPromiseState = promises.PromiseState.rejected then
