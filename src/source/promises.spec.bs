@@ -1538,6 +1538,251 @@ namespace tests
         end sub
 
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        @describe("wrong number of callback parameters (error 241) recovery")
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+        ' processPromiseListener retries a callback with a different argument count ONLY when the
+        ' 241 error was raised by the library's own call to that callback. These tests cover each of
+        ' its four call sites (then/catch share two of them) for:
+        '   - recovery: the mismatch is recovered and the callback body runs exactly once
+        '   - no false positives: a genuine 241 raised INSIDE the callback is not retried. The callbacks
+        '     use optional params so a wrongful retry would succeed and show up as a second body run
+        '   - no hang: an arity that no retry can satisfy rejects with the 241 error
+
+        @beforeEach
+        sub beforeEachArityRecovery()
+            getGlobalAA().arityBodyRuns = 0
+        end sub
+
+        @async
+        @it("then + context: recovers when callback omits the context param, body runs once")
+        sub _()
+            promises.onFinally(promises.onThen(promises.resolve("resolved"), sub(value)
+                getGlobalAA().arityBodyRuns++
+                m.arityValue = value
+            end sub, { a: 1 }), sub()
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.assertEqual(getGlobalAA().arityValue, "resolved")
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("then, no context: recovers when callback requires a context param, body runs once")
+        sub _()
+            promises.onFinally(promises.onThen(promises.resolve("resolved"), sub(value, context)
+                getGlobalAA().arityBodyRuns++
+                m.arityValue = value
+            end sub), sub()
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.assertEqual(getGlobalAA().arityValue, "resolved")
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("finally + context: recovers when callback omits the context param, body runs once")
+        sub _()
+            promises.onFinally(promises.onFinally(promises.resolve("resolved"), sub()
+                getGlobalAA().arityBodyRuns++
+            end sub, { a: 1 }), sub()
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("finally, no context: recovers when callback requires a context param, body runs once")
+        sub _()
+            promises.onFinally(promises.onFinally(promises.resolve("resolved"), sub(context)
+                getGlobalAA().arityBodyRuns++
+            end sub), sub()
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("then + context: a 241 raised inside the callback rejects and is not retried")
+        sub _()
+            promise = promises.onThen(promises.resolve("resolved"), sub(value = invalid, context = invalid)
+                getGlobalAA().arityBodyRuns++
+                helpers = { needsOneArg: sub(a) : end sub }
+                helpers.needsOneArg()
+            end sub, { a: 1 })
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("then, no context: a 241 raised inside the callback rejects and is not retried")
+        sub _()
+            promise = promises.onThen(promises.resolve("resolved"), sub(value = invalid, context = invalid)
+                getGlobalAA().arityBodyRuns++
+                helpers = { needsOneArg: sub(a) : end sub }
+                helpers.needsOneArg()
+            end sub)
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("catch + context: a 241 raised inside the callback rejects and is not retried")
+        sub _()
+            promise = promises.onCatch(promises.reject("rejected"), sub(value = invalid, context = invalid)
+                getGlobalAA().arityBodyRuns++
+                helpers = { needsOneArg: sub(a) : end sub }
+                helpers.needsOneArg()
+            end sub, { a: 1 })
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("finally + context: a 241 raised inside the callback rejects and is not retried")
+        sub _()
+            promise = promises.onFinally(promises.resolve("resolved"), sub(context = invalid)
+                getGlobalAA().arityBodyRuns++
+                helpers = { needsOneArg: sub(a) : end sub }
+                helpers.needsOneArg()
+            end sub, { a: 1 })
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("finally, no context: a 241 raised inside the callback rejects and is not retried")
+        sub _()
+            promise = promises.onFinally(promises.resolve("resolved"), sub(context = invalid)
+                getGlobalAA().arityBodyRuns++
+                helpers = { needsOneArg: sub(a) : end sub }
+                helpers.needsOneArg()
+            end sub)
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("then + context: an arity no retry can satisfy rejects with 241 instead of hanging")
+        sub _()
+            promise = promises.onThen(promises.resolve("resolved"), sub(a, b, c)
+                getGlobalAA().arityBodyRuns++
+            end sub, { a: 1 })
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 0)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("then, no context: an arity no retry can satisfy rejects with 241 instead of hanging")
+        sub _()
+            promise = promises.onThen(promises.resolve("resolved"), sub(a, b, c)
+                getGlobalAA().arityBodyRuns++
+            end sub)
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 0)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("finally + context: an arity no retry can satisfy rejects with 241 instead of hanging")
+        sub _()
+            promise = promises.onFinally(promises.resolve("resolved"), sub(a, b)
+                getGlobalAA().arityBodyRuns++
+            end sub, { a: 1 })
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 0)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("finally, no context: an arity no retry can satisfy rejects with 241 instead of hanging")
+        sub _()
+            promise = promises.onFinally(promises.resolve("resolved"), sub(a, b)
+                getGlobalAA().arityBodyRuns++
+            end sub)
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.number, 241)
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 0)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        @async
+        @it("then + context: a non-241 crash inside the callback rejects and is not retried")
+        sub _()
+            promise = promises.onThen(promises.resolve("resolved"), sub(value = invalid, context = invalid)
+                getGlobalAA().arityBodyRuns++
+                throw "boom"
+            end sub, { a: 1 })
+            promises.onThen(promise, sub(_)
+                m.testSuite.fail("promise should have rejected")
+                m.testSuite.done()
+            end sub)
+            promises.onCatch(promise, sub(error)
+                m.testSuite.assertEqual(error.message, "boom")
+                m.testSuite.assertEqual(getGlobalAA().arityBodyRuns, 1)
+                m.testSuite.done()
+            end sub)
+        end sub
+
+        '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         @describe("promises.enableCrashLogging()")
         '+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
