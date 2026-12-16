@@ -617,17 +617,19 @@ namespace promises
     function wait2(timeoutMilliseconds as dynamic, port as dynamic) as dynamic
         promisesPort = promises.getMessagePort()
         ' roUtils doesn't exist on older Roku OS versions, and the device prints an error for every createObject call
-        ' that fails. wait2 is usually called in a loop, so only try once
+        ' that fails. wait2 is usually called in a loop, so only try once, and fall back to a stub that never matches
         roUtils = m.__promises__roUtils
-        if roUtils = invalid and m.__promises__roUtilsChecked = invalid then
+        if roUtils = invalid then
             'bs:disable-next-line
             roUtils = createObject("roUtils")
+            if roUtils = invalid then
+                'bs:disable-next-line
+                roUtils = { isSameObject: function(a as dynamic, b as dynamic) as boolean : return false : end function }
+            end if
             m.__promises__roUtils = roUtils
-            m.__promises__roUtilsChecked = true
         end if
 
-        ' if the promise port is the same as the supplied port (and we can actually use roUtils to compare same-ness)
-        portIsPromisesPort = roUtils <> invalid and roUtils.isSameObject(port, promisesPort)
+        portIsPromisesPort = roUtils.isSameObject(port, promisesPort)
 
         timespan = createObject("roTimeSpan")
 
