@@ -940,7 +940,7 @@ namespace promises.internal
     end enum
 
     ' Handle an individual promise listener
-    sub processPromiseListener(originalPromise as object, originalPromiseState as string, storageItem as object, listenerType as promises.internal.ListenerType, promiseValue = invalid as dynamic)
+    sub processPromiseListener(originalPromise as object, originalPromiseState as string, storageItem as object, listenerType as string, promiseValue = invalid as dynamic)
 
         newPromise = storageItem.promise
         #if PROMISES_DEBUG
