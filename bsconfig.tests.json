@@ -7,8 +7,7 @@
         "rooibos-roku"
     ],
     "rooibos": {
-        "isRecordingCodeCoverage": true,
-        "printLcov": true,
+        "codeCoverage": true,
         "isGlobalMethodMockingEnabled": true,
         "testsFilePattern": null,
         "tags": [
