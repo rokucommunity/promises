@@ -10,6 +10,7 @@
 
 namespace promises
     ' Create a new promise
+    ' @return {roSGNodePromise}
     function create() as dynamic
         'create a unique ID for this promise
         id = "promise-" + promises.internal.createUuid()
@@ -27,20 +28,38 @@ namespace promises
         return node
     end function
 
-    ' TODO rename this to `then` once BrighterScript supports using keywords as namespaced function names
+    ' Used to register a callback on promise resolution
+    '
+    ' @param {roSGNodePromise} promise
+    ' @param {Function} [callback] - The function to be invoked when the promise resolves. This function takes a dynamic result as the first parameter and if a context was supplied a dynamic context as the second parameter.
+    ' @param {object} [context] - state information that will be provided to the callback; passed by value for primitives and by reference for objects (never cloned).
+    ' @return {roSGNodePromise}
     function onThen(promise as dynamic, callback = invalid as dynamic, context = "__INVALID__" as object) as dynamic
+        ' TODO rename this to `then` once BrighterScript supports using keywords as namespaced function names
         if callback = invalid then callback = promises.internal.defaultThenCallback
         return promises.internal.on("then", promise, callback, context)
     end function
 
-    ' TODO rename this to `catch` once BrighterScript supports using keywords as namespaced function names
+    ' Used to register a callback on promise rejection
+    '
+    ' @param {roSGNodePromise} promise
+    ' @param {Function} [callback] - The function to be invoked when the promise rejects. This function takes a dynamic error as the first parameter and if a context was supplied a dynamic context as the second parameter.
+    ' @param {object} [context] - state information that will be provided to the callback; passed by value for primitives and by reference for objects (never cloned).
+    ' @return {roSGNodePromise}
     function onCatch(promise as dynamic, callback = invalid as dynamic, context = "__INVALID__" as object) as dynamic
+        ' TODO rename this to `catch` once BrighterScript supports using keywords as namespaced function names
         if callback = invalid then callback = promises.internal.defaultCatchCallback
         return promises.internal.on("catch", promise, callback, context)
     end function
 
-    ' TODO rename this to `finally` once BrighterScript supports using keywords as namespaced function names
+    ' Used to register a callback on promise completion regardless of resolved or rejected status.
+    '
+    ' @param {roSGNodePromise} promise
+    ' @param {Function} [callback] - The function to be invoked when the promise resolves or rejects. If a context was supplied this function takes a dynamic context as the first parameter.
+    ' @param {object} [context] - state information that will be provided to the callback; passed by value for primitives and by reference for objects (never cloned).
+    ' @return {roSGNodePromise}
     function onFinally(promise as dynamic, callback = invalid as dynamic, context = "__INVALID__" as object) as dynamic
+        ' TODO rename this to `finally` once BrighterScript supports using keywords as namespaced function names
         if callback = invalid then callback = promises.internal.defaultFinallyCallback
         return promises.internal.on("finally", promise, callback, context)
     end function
@@ -48,6 +67,7 @@ namespace promises
     ' The Promise.try() method takes a callback of any kind (returns or throws, synchronously or asynchronously) and wraps its result in a Promise.
     ' @param {function} callback - The callback to wrap in a promise
     ' @param {dynamic} args - The arguments to pass to the callback. Max 32 arguments.
+    ' @return {roSGNodePromise}
     function try(callback as function, args = invalid as dynamic) as dynamic
         try
             result = promises.internal.callWithArgs(callback, args)
@@ -60,6 +80,9 @@ namespace promises
     ' Takes an array of promises as input and returns a single Promise.
     ' This returned promise fulfills when all of the input's promises fulfill (including when an empty array is passed), with an array of the fulfillment values.
     ' It rejects when any of the input's promises rejects, with this first rejection reason.
+    '
+    ' @param {roSGNodePromise[]} promiseArray
+    ' @return {roSGNodePromise}
     function all(promiseArray as dynamic) as dynamic
         ' Create a deferred to be resolved later
         deferred = promises.create()
@@ -144,6 +167,9 @@ namespace promises
     ' Takes an array of promises as input and returns a single Promise.
     ' This returned promise fulfills when all of the input's promises settle (including when an empty array is passed),
     ' with an array of objects that describe the outcome of each promise.
+    '
+    ' @param {roSGNodePromise[]} promiseArray
+    ' @return {roSGNodePromise}
     function allSettled(promiseArray as dynamic) as dynamic
         ' Create a deferred to be resolved later
         deferred = promises.create()
@@ -233,6 +259,9 @@ namespace promises
     ' Takes an array of promises as input and returns a single Promise.
     ' This returned promise fulfills when any of the input's promises fulfills, with this first fulfillment value.
     ' It rejects when all of the input's promises reject (including when an empty array is passed), with an AggregateError containing an array of rejection reasons.
+    '
+    ' @param {roSGNodePromise[]} promiseArray
+    ' @return {roSGNodePromise}
     function any(promiseArray as dynamic) as dynamic
         ' Create a deferred to be resolved later
         deferred = promises.create()
@@ -312,6 +341,9 @@ namespace promises
 
     ' Takes an array of promises as input and returns a single Promise.
     ' This returned promise settles with the eventual state of the first promise that settles.
+    '
+    ' @param {roSGNodePromise[]} promiseArray
+    ' @return {roSGNodePromise}
     function race(promiseArray as dynamic) as dynamic
         ' Create a deferred to be resolved later
         deferred = promises.create()
@@ -378,6 +410,11 @@ namespace promises
         return deferred
     end function
 
+    ' Takes a value to resolve on a promise. If no promise is supplied the value will be wrapped with a new promise.
+    '
+    ' @param {dynamic} result - The final value from the promise work
+    ' @param {roSGNodePromise} [promise] - A promise to resolve with the supplied result
+    ' @return {roSGNodePromise}
     function resolve(result as dynamic, promise = invalid as dynamic) as object
         if not promises.isPromise(promise) then
             promise = promises.create()
@@ -395,6 +432,11 @@ namespace promises
         return promise
     end function
 
+    ' Takes a value to reject on a promise. If no promise is supplied the value will be wrapped with a new promise.
+    '
+    ' @param {dynamic} error - the reason the promise was rejected. Typically an exception object.
+    ' @param {roSGNodePromise} [promise] - the promise to be rejected. If not promise is supplied a new promise will be created with the supplied error
+    ' @return {roSGNodePromise}
     function reject(error as dynamic, promise = invalid as dynamic) as object
         if not promises.isPromise(promise) then
             promise = promises.create()
@@ -412,6 +454,10 @@ namespace promises
         return promise
     end function
 
+    ' Checks if a promise if resolved or rejected.
+    '
+    ' @param {roSGNodePromise} promise
+    ' @return {boolean}
     function isComplete(promise as object) as boolean
         if not promises.isPromise(promise) then return false
         state = promise.promiseState
@@ -424,6 +470,9 @@ namespace promises
     ' - the SubType exactly equals "Promise"
     ' - the subtype ends with "_promise" case insensitive
     ' - the node has a field called "promiseState"
+    '
+    ' @param {dynamic} promise
+    ' @return {boolean}
     function isPromise(promise as dynamic) as boolean
         if not type(promise) = "roSGNode" then
             return false
@@ -449,6 +498,9 @@ namespace promises
     end function
 
     ' Determines if the given node event was triggered on a promise like node.
+    '
+    ' @param {dynamic} event
+    ' @return {boolean}
     function isPromiseEvent(event as dynamic) as boolean
         if not type(event) = "roSGNodeEvent" then
             return false
@@ -465,7 +517,18 @@ namespace promises
         end for
     end sub
 
+    interface PromiseChain
+        function then(callback as function) as PromiseChain
+        function catch(callback as function) as PromiseChain
+        function finally(callback as function) as PromiseChain
+        function toPromise() as roSGNodePromise
+    end interface
+
     'Allows chaining multiple promise operations in a row in a clean syntax
+    '
+    ' @param {roSGNodePromise} initialPromise - The first promise to then chain off of
+    ' @param {object} [context] - A value used to store state across callbacks within this chain; passed by value for primitives and by reference for objects (never cloned)
+    ' @return {PromiseChain}
     function chain(initialPromise as object, context = "__INVALID__" as object) as object
         return {
             _lastPromise: initialPromise
@@ -494,7 +557,138 @@ namespace promises
         }
     end function
 
+    ' Set the message port that promise events are delivered to (instead of field observer callbacks)
+    '
+    ' @param {roMessagePort} port
+    sub setMessagePort(port as dynamic)
+        m.__promises__promisesPort = port
+    end sub
+
+    ' Get the message port registered via `promises.setMessagePort()`
+    '
+    ' @return {roMessagePort}
+    function getMessagePort() as dynamic
+        return m.__promises__promisesPort
+    end function
+
+    ' First, consume and process all promise events from the front of the queue.
+    ' This method is similar to the GetMessage() method, but the returned object (if not invalid) remains in the message queue.
+    ' A later call to WaitMessage(), GetMessage() or PeekMessage() will return the same message.
+    '
+    ' @param {roMessagePort} port
+    ' @return {dynamic}
+    function peekMessage(port as dynamic) as dynamic
+        while true
+            message = port.peekMessage()
+
+            'if this is a promise event, process it and peek again
+            if promises.isPromiseEvent(message) then
+                'remove the message from the queue and process it
+                message = port.getMessage()
+                promises.internal.notifyListeners(message)
+                continue while
+            end if
+
+            return message
+        end while
+        return invalid
+    end function
+
+
+    ' First, consume and process all promise events from the front of the queue.
+    ' Then, if an event object is available, it is returned. Otherwise `invalid` is returned. The method returns immediately in either case and does not wait.
+    '
+    ' @param {roMessagePort} port
+    ' @return {dynamic}
+    function getMessage(port as dynamic) as dynamic
+        if promises.peekMessage(port) <> invalid then
+            return port.getMessage()
+        end if
+
+        return invalid
+    end function
+
+
+    ' Same capabilities as the native `wait()` function, except that promise events are automatically processed and removed from its registered `roMessagePort` provided in `promises.setMessagePort()`.
+    '
+    ' @param {integer} timeoutMilliseconds
+    ' @param {roMessagePort} port
+    ' @return {dynamic}
+    function wait2(timeoutMilliseconds as dynamic, port as dynamic) as dynamic
+        promisesPort = promises.getMessagePort()
+        ' roUtils doesn't exist on older Roku OS versions, and the device prints an error for every createObject call
+        ' that fails. wait2 is usually called in a loop, so only try once, and fall back to a stub that never matches
+        roUtils = m.__promises__roUtils
+        if roUtils = invalid then
+            'bs:disable-next-line
+            roUtils = createObject("roUtils")
+            if roUtils = invalid then
+                'bs:disable-next-line
+                roUtils = { isSameObject: function(a as dynamic, b as dynamic) as boolean : return false : end function }
+            end if
+            m.__promises__roUtils = roUtils
+        end if
+
+        portIsPromisesPort = roUtils.isSameObject(port, promisesPort)
+
+        timespan = createObject("roTimeSpan")
+
+        while true
+            currentDuration = timespan.TotalMilliseconds()
+            'if we are not waiting indefinitely
+            if timeoutMilliseconds > 0 then
+                ' if the duration has exceeded the wait time, exit and return invalid
+                if currentDuration >= timeoutMilliseconds then
+                    return invalid
+
+                    'the duration has not exceeded the wait time. compute how much time we have left
+                else
+                    thisTickTimeout = timeoutMilliseconds - currentDuration
+                end if
+            else
+                thisTickTimeout = timeoutMilliseconds
+            end if
+            'ensure we don't wait too long in a single tick (so promises still have time to resolve)
+            'preserve true indefinite waits when waiting directly on the promises port
+            if thisTickTimeout > 200 or (thisTickTimeout = 0 and not portIsPromisesPort) then
+                thisTickTimeout = 200
+            end if
+
+            'if the port we're waiting on is the promises port, then no need for the double-latch
+            if portIsPromisesPort then
+                event = wait(thisTickTimeout, port)
+                if promises.isPromiseEvent(event) then
+                    promises.internal.notifyListeners(event)
+                    continue while
+                end if
+                return event
+            else
+                'flush all pending promises on the promise port
+                messagePort = promises.getMessagePort()
+                if messagePort <> invalid then
+                    promises.peekMessage(messagePort)
+                end if
+
+                'wait a little bit for an event on the supplied port
+                event = wait(thisTickTimeout, port)
+
+                'if the message was a promise event, handle it
+                if promises.isPromiseEvent(event) then
+                    promises.internal.notifyListeners(event)
+                    continue while
+                else
+                    'it's not a promise event! return it
+                    return event
+                end if
+            end if
+        end while
+        return invalid
+    end function
+
     ' Makes sure the value supplied is a promise
+    '
+    ' @param {object} value
+    ' @return {roSGNodePromise}
     function ensurePromise(value as object) as object
         if promises.isPromise(value) then return value
         return promises.resolve(value)
@@ -544,7 +738,7 @@ namespace promises.internal
 
     enum ListenerType
         then = "then"
-    catch = "catch"
+        catch = "catch"
         finally = "finally"
     end enum
 
@@ -584,15 +778,15 @@ namespace promises.internal
 
         ' Only create storage and register observers if it does not exist
         if storage = invalid then
-            ' unregister any observers on the promise to prevent multiple callbacks
-            promises.internal.unobserveFieldScoped(promise, promises.internal.PromiseField.promiseState)
-            promises.internal.observeFieldScoped(promise, promises.internal.PromiseField.promiseState, sub(event as dynamic)
+            callback = m.__promises__promisesPort <> invalid ? m.__promises__promisesPort : sub(event as dynamic)
                 'run the notification nexttick to prevent stackoverflow due to cascading promises all resolving in sequence
                 promises.internal.delay(sub(context as dynamic)
                     promises.internal.notifyListeners(context.event)
                 end sub, { event: event })
-            end sub, [promises.internal.PromiseField.promiseResult])
-
+            end sub
+            ' unregister any observers on the promise to prevent multiple callbacks
+            promises.internal.unobserveFieldScoped(promise, promises.internal.PromiseField.promiseState)
+            promises.internal.observeFieldScoped(promise, promises.internal.PromiseField.promiseState, callback, [promises.internal.PromiseField.promiseResult])
             storage = {
                 promise: promise
                 thenListeners: []
@@ -632,9 +826,13 @@ namespace promises.internal
             promiseState = promise.promiseState
             'trigger a change if the promise is already resolved
             if promiseState = promises.PromiseState.resolved or promiseState = promises.PromiseState.rejected then
-                promises.internal.delay(sub (details as object)
-                    details.promise.promiseState = details.promiseState
-                end sub, { promise: promise, promiseState: promiseState })
+                if m.__promises__promisesPort <> invalid then
+                    promise.promiseState = promiseState
+                else
+                    promises.internal.delay(sub (details as object)
+                        details.promise.promiseState = details.promiseState
+                    end sub, { promise: promise, promiseState: promiseState })
+                end if
             end if
             #if PROMISES_DEBUG
                 print "[promises.watch]", newPromise.id, "is watching", promise.id, eventName
@@ -656,11 +854,19 @@ namespace promises.internal
     '
     sub notifyListeners(event as object)
         originalPromise = event.getRoSgNode()
-        if promises.isComplete(originalPromise) then
-            #if PROMISES_DEBUG
-                print "[promises.done]", originalPromise.id, "has completed"
-            #end if
 
+        ' short circuit if the promise is not complete, since we only want to notify listeners once
+        if not promises.isComplete(originalPromise) then
+            return
+        end if
+
+        #if PROMISES_DEBUG
+            print "[promises.done]", originalPromise.id, "has completed"
+        #end if
+
+        ' We want to make sure that if a new listener is added while we are processing the current listeners, that it also gets notified of the current state change.
+        ' Doing the while loop here supports handing new observers that are added in the callbacks.
+        while promises.internal.hasStorage(originalPromise)
             ' unregister any observers once the promise is completed
             promises.internal.unobserveFieldScoped(originalPromise, promises.internal.PromiseField.promiseState)
             promiseStorage = promises.internal.getPromiseStorage(originalPromise, event)
@@ -687,6 +893,7 @@ namespace promises.internal
             for each listener in promiseStorage.finallyListeners
                 promises.internal.processPromiseListener(originalPromise, promiseState, listener, promises.internal.ListenerType.finally, promiseResult)
             end for
+
             #if PROMISES_DEBUG
                 if m.__promises__debug = invalid then
                     m.__promises__debug = []
@@ -695,14 +902,17 @@ namespace promises.internal
                 m.__promises__debug.push(promiseStorage)
             #end if
 
-            if promises.internal.hasStorage(originalPromise) then
-                ' There were listeners added as a result of some of the callback notifications
-                ' Re-trigger the notification process for the new listeners
+            ' if we're running in a task, we can keep notifying new listeners
+            if m.__promises__promisesPort <> invalid then
+                continue while
+            else
+                'we're not in a task, nexttick to avoid execution timeouts
                 promises.internal.delay(sub (event as object)
                     promises.internal.notifyListeners(event)
                 end sub, event)
+                exit while
             end if
-        end if
+        end while
     end sub
 
     ' Used to check if there is a storage item of listeners for the supplied promise
@@ -728,8 +938,6 @@ namespace promises.internal
         resultAndContext = 2
         contextOnly = 3
     end enum
-
-    syntax error to prevent roku from running the code, cuz this is broken!
 
     ' Handle an individual promise listener
     sub processPromiseListener(originalPromise as object, originalPromiseState as string, storageItem as object, listenerType as promises.internal.ListenerType, promiseValue = invalid as dynamic)
@@ -783,20 +991,22 @@ namespace promises.internal
             for each argFlow in argFlows
                 lineNumber = -1
                 try
+                    'a wrong-number-of-params error (241) is recognized by being raised between `lineNumber` and the catch below,
+                    'rather than on exactly the next line, so tooling that injects statements (e.g. code coverage) doesn't break it
                     if argFlow = ArgCombination.resultAndContext then
-                        lineNumber = LINE_NUM + 1
+                        lineNumber = LINE_NUM
                         callbackResult = callback(promiseValue, context)
 
                     else if argFlow = ArgCombination.resultOnly then
-                        lineNumber = LINE_NUM + 1
+                        lineNumber = LINE_NUM
                         callbackResult = callback(promiseValue)
 
                     else if argFlow = ArgCombination.contextOnly then
-                        lineNumber = LINE_NUM + 1
+                        lineNumber = LINE_NUM
                         callbackResult = callback(context)
 
                     else ' if argFlow = ArgCombination.none then
-                        lineNumber = LINE_NUM + 1
+                        lineNumber = LINE_NUM
                         callbackResult = callback()
                     end if
                     'we got a result. clear the error
@@ -805,7 +1015,7 @@ namespace promises.internal
                 catch error
                     file = error.backtrace.peek()
                     lastSeenError = error
-                    if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number = lineNumber then
+                    if error.number = 241 and file.filename = promises.internal.getLibPath() and file.line_number > lineNumber and file.line_number < LINE_NUM then
                         wrongNumberOfParametersMessage = "Wrong number of parameters defined for promise '" + listenerType + "' callback. We will attempt to recover, but performance will suffer if you don't fix the problem."
                         #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
                             print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, wrongNumberOfParametersMessage)
@@ -821,7 +1031,7 @@ namespace promises.internal
             if lastSeenError <> invalid then
                 'if we get here and we still have an error, it means none of the arg combinations worked. Reject the error and let's move on.
                 #if PROMISES_DEBUG
-                    print "[promises.notify]", originalPromise.id, "callback for", newPromise.id, "threw exception", e
+                    print "[promises.notify]", originalPromise.id, "callback for", newPromise.id, "threw exception", lastSeenError
                 #end if
                 promises.internal.logCrashIfEnabled(lastSeenError)
                 'the result is a rejected promise
@@ -839,7 +1049,7 @@ namespace promises.internal
         end if
 
         'is `then` or `catch` listener
-        if not listenerType <> promises.internal.ListenerType.then then
+        if listenerType <> promises.internal.ListenerType.finally then
             'if the .then() callback returned a promise. wait for it to resolve and THEN resolve the newPromise
             if promises.isPromise(callbackResult) then
                 callbackPromise = callbackResult
