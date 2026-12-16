@@ -939,7 +939,7 @@ namespace promises.internal
     ' Counting down means a no-param callback (the most common mistake) is found on the first retry, and a callback with
     ' optional params gets the most args it accepts. Each failed attempt costs an exception, so this is a last resort for
     ' buggy callbacks, never something to rely on. See "Callback parameters" in the README.
-    function recoverCallbackArity(storageItem as object, isThenOrCatch as boolean, promiseValue as dynamic, firstError as object) as dynamic
+    function recoverFromWrongParamCount(storageItem as object, isThenOrCatch as boolean, promiseValue as dynamic, firstError as object) as dynamic
         #if PROMISES_SAVE_LISTENER_REGISTRATION_LOCATION
             print "[promises.error]: " promises.internal.formatStackTrace(storageItem.registrationLocation, promises.internal.wrongNumberOfParametersMessage)
         #else
@@ -984,7 +984,7 @@ namespace promises.internal
                 end if
                 exit for
             catch error
-                if not promises.internal.isOwnArityError(error, lineNumber, LINE_NUM) or attempt = maxArgCount then
+                if not promises.internal.isWrongParamCountFromOurCall(error, lineNumber, LINE_NUM) or attempt = maxArgCount then
                     promises.internal.logCrashIfEnabled(error)
                     result = promises.reject(error)
                     exit for
@@ -997,7 +997,7 @@ namespace promises.internal
     ' Is this a wrong-number-of-params error (241) raised by our own call to a callback? Our call sits between `lineNumber`
     ' and `catchLine` (rather than on exactly the next line, so tooling that injects statements, like code coverage, doesn't
     ' break this). A 241 raised inside the callback itself has a different file or line, and must not be retried.
-    function isOwnArityError(error as object, lineNumber as integer, catchLine as integer) as boolean
+    function isWrongParamCountFromOurCall(error as object, lineNumber as integer, catchLine as integer) as boolean
         frame = error.backtrace.peek()
         return error.number = 241 and frame.filename = promises.internal.getLibPath() and frame.line_number > lineNumber and frame.line_number < catchLine
     end function
@@ -1016,7 +1016,7 @@ namespace promises.internal
             ' This is the hot path, so it's written for speed (benchmarked on device in rokucommunity/promises#71):
             ' - nested ifs call the callback directly. Computing an arg count first or looping over attempts was slower
             ' - the `isSet()` check is inlined: its two function calls were the biggest cost here
-            ' - recovering from a callback with the wrong signature lives in `recoverCallbackArity`, off the hot path
+            ' - recovering from a callback with the wrong signature lives in `recoverFromWrongParamCount`, off the hot path
             callback = storageItem.callback
             context = storageItem.context
             contextType = type(context)
@@ -1041,8 +1041,8 @@ namespace promises.internal
                     callbackResult = callback()
                 end if
             catch error
-                if promises.internal.isOwnArityError(error, lineNumber, LINE_NUM) then
-                    callbackResult = promises.internal.recoverCallbackArity(storageItem, isThenOrCatch, promiseValue, error)
+                if promises.internal.isWrongParamCountFromOurCall(error, lineNumber, LINE_NUM) then
+                    callbackResult = promises.internal.recoverFromWrongParamCount(storageItem, isThenOrCatch, promiseValue, error)
                 else
                     #if PROMISES_DEBUG
                         print "[promises.notify]", originalPromise.id, "callback for", newPromise.id, "threw exception", error
