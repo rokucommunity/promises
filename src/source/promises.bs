@@ -736,12 +736,6 @@ namespace promises.internal
         promiseResultLowerCase = "promiseresult"
     end enum
 
-    enum ListenerType
-        then = "then"
-        catch = "catch"
-        finally = "finally"
-    end enum
-
     ' Clear storage for a given promise
     sub clearPromiseStorage(promise as object, nodeEvent = invalid as dynamic)
         if nodeEvent <> invalid then
@@ -845,7 +839,6 @@ namespace promises.internal
             print errorMessage
         #end if
         throw errorMessage
-        'bs:disable-next-line
         return invalid
     end function
 
@@ -881,17 +874,17 @@ namespace promises.internal
 
             'handle .then() listeners
             for each listener in promiseStorage.thenListeners
-                promises.internal.processPromiseListener(originalPromise, promiseState, listener, promises.internal.ListenerType.then, promiseResult)
+                promises.internal.processPromiseListener(originalPromise, promiseState, listener, promiseState = promises.PromiseState.resolved, true, promiseResult)
             end for
 
             'handle .catch() listeners
             for each listener in promiseStorage.catchListeners
-                promises.internal.processPromiseListener(originalPromise, promiseState, listener, promises.internal.ListenerType.catch, promiseResult)
+                promises.internal.processPromiseListener(originalPromise, promiseState, listener, promiseState = promises.PromiseState.rejected, true, promiseResult)
             end for
 
             'handle .finally() listeners
             for each listener in promiseStorage.finallyListeners
-                promises.internal.processPromiseListener(originalPromise, promiseState, listener, promises.internal.ListenerType.finally, promiseResult)
+                promises.internal.processPromiseListener(originalPromise, promiseState, listener, true, false, promiseResult)
             end for
 
             #if PROMISES_DEBUG
@@ -932,38 +925,32 @@ namespace promises.internal
         return (type(value) = "String" or type(value) = "roString") and value <> ""
     end function
 
-    ' Calls a listener's callback and returns its result (or a rejected promise if it crashed).
-    ' then/catch callbacks take `(value, context)` and finally callbacks take `(context)`, where `context` is optional.
-    ' We first call it with the expected number of args. If that call raises a wrong-number-of-params error (241),
-    ' we retry with each other supported arg count (from most to fewest), so a callback with the wrong signature
-    ' still runs (with a loud warning) instead of never being called. Only the first attempt costs anything on the normal path.
-    function callListenerCallback(storageItem as object, listenerType as string, promiseValue as dynamic) as dynamic
+    ' Calls a listener's callback and returns its result, or a rejected promise if it crashed.
+    ' .then/.catch callbacks take `(value, context)` and .finally callbacks take `(context)`, where `context` is optional.
+    ' If our call raises a wrong-number-of-params error (241), retry with the other arg counts so the callback still runs.
+    function callListenerCallback(storageItem as object, isThenOrCatch as boolean, promiseValue as dynamic) as dynamic
         callback = storageItem.callback
         context = storageItem.context
         hasContext = promises.internal.isSet(context)
         if not hasContext then
             context = 0 ' only passed during recovery. 0 works for numbers, boolean, object, dynamic. (does not work for string or function, but those are uncommon)
         end if
-
-        if listenerType = promises.internal.ListenerType.finally then
-            firstArg = context
-            maxArgCount = 1
-        else
+        if isThenOrCatch then
             firstArg = promiseValue
             maxArgCount = 2
+        else
+            firstArg = context
+            maxArgCount = 1
         end if
-
         argCount = maxArgCount
         if not hasContext then
-            argCount = maxArgCount - 1
+            argCount--
         end if
-        expectedArgCount = argCount
-        nextArgCount = maxArgCount
 
         result = invalid
-        'one attempt per possible arg count. Every attempt either succeeds or picks the next count, and the last one always exits
+        'one attempt per arg count. Retries count down (wrapping to the max), so the most args a callback accepts wins
         for attempt = 0 to maxArgCount
-            'a wrong-number-of-params error (241) is recognized by being raised between `lineNumber` and the catch below,
+            'a wrong-number-of-params error (241) is recognized by being raised between `lineNumber` and its catch,
             'rather than on exactly the next line, so tooling that injects statements (e.g. code coverage) doesn't break it
             lineNumber = -1
             try
@@ -979,11 +966,7 @@ namespace promises.internal
             catch error
                 frame = error.backtrace.peek()
                 isArityError = error.number = 241 and frame.filename = promises.internal.getLibPath() and frame.line_number > lineNumber and frame.line_number < LINE_NUM
-                'skip the count we already tried first
-                if nextArgCount = expectedArgCount then
-                    nextArgCount--
-                end if
-                if not isArityError or nextArgCount < 0 then
+                if not isArityError or attempt = maxArgCount then
                     promises.internal.logCrashIfEnabled(error)
                     result = promises.reject(error)
                     exit for
@@ -993,35 +976,29 @@ namespace promises.internal
                 #else
                     print "[promises.error]: " promises.internal.formatStackTrace(error, promises.internal.wrongNumberOfParametersMessage)
                 #end if
-                argCount = nextArgCount
-                nextArgCount--
+                argCount--
+                if argCount < 0 then
+                    argCount = maxArgCount
+                end if
             end try
         end for
         return result
     end function
 
     ' Handle an individual promise listener
-    sub processPromiseListener(originalPromise as object, originalPromiseState as string, storageItem as object, listenerType as string, promiseValue = invalid as dynamic)
+    sub processPromiseListener(originalPromise as object, originalPromiseState as string, storageItem as object, callCallback as boolean, isThenOrCatch as boolean, promiseValue = invalid as dynamic)
         newPromise = storageItem.promise
         #if PROMISES_DEBUG
             print "[promises.notify]", originalPromise.id, "notifying", newPromise.id
         #end if
-
-        if listenerType = promises.internal.ListenerType.then then
-            callCallback = originalPromiseState = promises.PromiseState.resolved
-        else if listenerType = promises.internal.ListenerType.catch then
-            callCallback = originalPromiseState = promises.PromiseState.rejected
-        else
-            callCallback = true
-        end if
-
+        'only call the callback if configured to do so
         if callCallback then
             #if PROMISES_DEBUG
                 print "[promises.notify]", originalPromise.id, "calling callback for", newPromise.id
             #end if
-            callbackResult = promises.internal.callListenerCallback(storageItem, listenerType, promiseValue)
-        else 'if callCallback = false
-            'pass the promise value to the next promise (this is a .catch handler)
+            callbackResult = promises.internal.callListenerCallback(storageItem, isThenOrCatch, promiseValue)
+        else
+            'use the current promise value to pass to the next promise (this is a .catch handler)
             if originalPromiseState = promises.PromiseState.rejected then
                 callbackResult = promises.reject(promiseValue)
             else
@@ -1029,8 +1006,7 @@ namespace promises.internal
             end if
         end if
 
-        'is `then` or `catch` listener
-        if listenerType <> promises.internal.ListenerType.finally then
+        if isThenOrCatch then
             'if the .then() callback returned a promise. wait for it to resolve and THEN resolve the newPromise
             if promises.isPromise(callbackResult) then
                 callbackPromise = callbackResult
@@ -1058,8 +1034,7 @@ namespace promises.internal
             else
                 promises.resolve(callbackResult, newPromise)
             end if
-
-        else ' if listenerType = promises.internal.ListenerType.finally then
+        else
             ' This is a .finally() block
             if promises.isPromise(callbackResult) then
                 callbackPromise = callbackResult
@@ -1321,7 +1296,7 @@ namespace promises.internal
         return result
     end function
 
-    const wrongNumberOfParametersMessage = "Wrong number of parameters in promise callback. We will attempt to recover, but this should be fixed as performance will suffer."
+    const wrongNumberOfParametersMessage = "Wrong number of parameters in promise callback. We have recovered, but this should be fixed as performance will suffer."
 
     ' Returns a string representation of the stack trace
     ' example:
