@@ -926,8 +926,19 @@ namespace promises.internal
     end function
 
     ' Calls a listener's callback and returns its result, or a rejected promise if it crashed.
-    ' .then/.catch callbacks take `(value, context)` and .finally callbacks take `(context)`, where `context` is optional.
-    ' If our call raises a wrong-number-of-params error (241), retry with the other arg counts so the callback still runs.
+    '
+    ' .then/.catch callbacks take `(value, context)` and .finally callbacks take `(context)`, where `context` is only passed
+    ' if one was supplied. BrightScript can't tell us how many params a function declares, so we call it with the args we have
+    ' (the happy path, and the only attempt for a correctly declared callback). If that call raises a wrong-number-of-params
+    ' error (241), the callback was declared wrong, so we print a loud warning and retry with the other arg counts, counting
+    ' down and wrapping around to the max:
+    '   .then/.catch with context:    (value, context) -> (value) -> ()
+    '   .then/.catch without context: (value) -> () -> (value, 0)
+    '   .finally with context:        (context) -> ()
+    '   .finally without context:     () -> (0)
+    ' Counting down means a no-param callback (the most common mistake) is found on the first retry, and a callback with
+    ' optional params gets the most args it accepts. Each failed attempt costs an exception, so this is a last resort for
+    ' buggy callbacks, never something to rely on. See "Callback parameters" in the README.
     function callListenerCallback(storageItem as object, isThenOrCatch as boolean, promiseValue as dynamic) as dynamic
         callback = storageItem.callback
         context = storageItem.context
@@ -948,7 +959,7 @@ namespace promises.internal
         end if
 
         result = invalid
-        'one attempt per arg count. Retries count down (wrapping to the max), so the most args a callback accepts wins
+        'one attempt per possible arg count. The last attempt always exits, so this can't loop forever
         for attempt = 0 to maxArgCount
             'a wrong-number-of-params error (241) is recognized by being raised between `lineNumber` and its catch,
             'rather than on exactly the next line, so tooling that injects statements (e.g. code coverage) doesn't break it
@@ -1296,7 +1307,7 @@ namespace promises.internal
         return result
     end function
 
-    const wrongNumberOfParametersMessage = "Wrong number of parameters in promise callback. We have recovered, but this should be fixed as performance will suffer."
+    const wrongNumberOfParametersMessage = "Wrong number of parameters declared on promise callback! FIX THIS CALLBACK. We'll retry it with different args to recover, but every retry throws an exception and hurts performance."
 
     ' Returns a string representation of the stack trace
     ' example:
