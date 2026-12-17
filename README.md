@@ -285,7 +285,7 @@ That's it. The plugin auto-detects the ropm alias by scanning `roku_modules/` â€
 
 ### ropm alias detection
 
-When you install via ropm with a custom alias (e.g. `npx ropm install promises@npm:@rokucommunity/promises --alias myProm`), the plugin detects it automatically by looking for `roku_modules/<alias>/source/promises.brs` in your project files. All comparisons are case-insensitive, matching BrightScript's own behavior.
+When you install via ropm with a custom alias (e.g. `npx ropm install promises@npm:@rokucommunity/promises --alias myProm`), the plugin detects it automatically by looking for `source/roku_modules/<alias>/promises.brs` in your project files. With ropm's default naming, `@rokucommunity/promises` installs as `rokucommunity_promises`, so both `rokucommunity.promises.onThen(...)` and `rokucommunity_promises_onThen(...)` are recognized. All comparisons are case-insensitive, matching BrightScript's own behavior.
 
 If auto-detection doesn't work for your setup (e.g. non-standard install path), supply the alias explicitly:
 
@@ -307,6 +307,10 @@ module.exports = promisesPlugin({ alias: ['promises', 'myProm'] });
 |------|----------|-------------|
 | `PRMS1001` | `DiagnosticCode.ContextParamMissing` | Context passed but inline callback has no parameter to receive it |
 | `PRMS1002` | `DiagnosticCode.ChainMissingToPromise` | Chain result returned without `.toPromise()` |
+| `PRMS1003` | `DiagnosticCode.ExtraCallbackParam` | No context passed but inline callback declares extra parameter(s); they'd receive a placeholder `0` |
+| `PRMS1004` | `DiagnosticCode.MissingValueParam` | `.then`/`.catch` callback (no context) declares no parameters, so it can't receive the value |
+
+PRMS1001, 1003 and 1004 all describe callbacks whose parameters don't match what the library passes (see [Callback parameters](#callback-parameters)). The library recovers by retrying with other argument counts and printing `[promises.error]`, but that costs an exception per call, so it's worth fixing at compile time. Every diagnostic has a quick fix, plus a "fix all in file" variant.
 
 You can suppress specific codes in `bsconfig.json`:
 

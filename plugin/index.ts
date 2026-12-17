@@ -72,8 +72,16 @@ enum PromisesDiagnosticCode {
     ContextParamMissing = 'PRMS1001',
     /** A chain expression was returned without calling `.toPromise()` first. */
     ChainMissingToPromise = 'PRMS1002',
-    /** The inline callback has more parameters than will be provided — the extra params will crash at runtime. */
+    /**
+     * The inline callback has more parameters than will be provided. The library recovers (logs `[promises.error]`,
+     * retries with other arg counts, and passes a placeholder `0` for the extra param), but it is slow and the value is wrong.
+     */
     ExtraCallbackParam = 'PRMS1003',
+    /**
+     * A `.then`/`.catch` callback with no context declares no parameters, so it can't receive the value. The library
+     * recovers by retrying with fewer args (and logs `[promises.error]`), but that costs an exception per call.
+     */
+    MissingValueParam = 'PRMS1004',
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -83,6 +91,35 @@ enum PromisesDiagnosticCode {
 /** Returns true when `expr` is the `invalid` keyword literal (not a variable named "invalid"). */
 function isInvalidLiteral(expr: Expression): boolean {
     return isLiteralExpression(expr) && (expr as LiteralExpression & { token: { kind: string } }).token?.kind === TokenKind.Invalid;
+}
+
+/**
+ * Returns the dotted name of a variable / dotted-get chain (`a`, `a.b`, `a.b.c`), or undefined for anything else
+ * (calls, `m.x`-style bases are returned as-is — they simply won't match a namespace).
+ */
+function getDottedName(expr: Expression | undefined): string | undefined {
+    if (!expr) {
+        return undefined;
+    }
+    if (isVariableExpression(expr)) {
+        return (expr as any).name?.text as string | undefined;
+    }
+    if (isDottedGetExpression(expr)) {
+        const left = getDottedName(expr.obj);
+        return left && expr.name?.text ? `${left}.${expr.name.text}` : undefined;
+    }
+    return undefined;
+}
+
+/** True if `dotted` names one of our namespaces (case-insensitive). Namespaces may themselves be dotted (`rokucommunity.promises`). */
+function isOurNamespace(dotted: string | undefined, namespaces: string[]): boolean {
+    const lower = dotted?.toLowerCase();
+    return !!lower && namespaces.some(n => n.toLowerCase() === lower);
+}
+
+/** The prefix ropm gives flat (non-namespaced) functions: `rokucommunity.promises` -> `rokucommunity_promises_`. */
+function flatPrefix(namespace: string): string {
+    return `${namespace.toLowerCase().replace(/\./g, '_')}_`;
 }
 
 /**
@@ -106,9 +143,7 @@ function getCallCallee(node: CallExpression): { name: string; namespace?: string
     const { callee } = node;
     if (isDottedGetExpression(callee)) {
         const name = callee.name.text;
-        const namespace = isVariableExpression(callee.obj)
-            ? ((callee.obj as any).name?.text as string | undefined)
-            : undefined;
+        const namespace = getDottedName(callee.obj);
         return name ? { name: name, namespace: namespace } : null;
     }
     if (isVariableExpression(callee)) {
@@ -128,37 +163,35 @@ function getCallCallee(node: CallExpression): { name: string; namespace?: string
 function matchPromiseFn(
     node: CallExpression,
     namespaces: string[],
-): { displayName: string; type: 'thenCatch' | 'finally' } | null {
+): { displayName: string; type: 'thenCatch' | 'finally'; isCatch: boolean } | null {
     const info = getCallCallee(node);
     if (!info?.name) {
         return null;
     }
 
     const lowerName = info.name.toLowerCase();
-    const lowerNs = info.namespace?.toLowerCase();
 
-    // Namespace style: promises.onThen(...) / alias.onThen(...)
-    // Namespaces stored as-is; file-path derived aliases are already lowercase.
-    if (lowerNs && namespaces.some(n => n.toLowerCase() === lowerNs)) {
+    // Namespace style: promises.onThen(...) / alias.onThen(...) / rokucommunity.promises.onThen(...)
+    if (isOurNamespace(info.namespace, namespaces)) {
         const dn = `${info.namespace}.${info.name}`;
         if (THEN_CATCH_FNS.has(lowerName)) {
-            return { displayName: dn, type: 'thenCatch' };
+            return { displayName: dn, type: 'thenCatch', isCatch: lowerName === 'oncatch' };
         }
         if (FINALLY_FNS.has(lowerName)) {
-            return { displayName: dn, type: 'finally' };
+            return { displayName: dn, type: 'finally', isCatch: false };
         }
     }
 
     // Flat-function style: promises_onThen(...) / alias_onThen(...)
     for (const ns of namespaces) {
-        const prefix = `${ns.toLowerCase()}_`;
+        const prefix = flatPrefix(ns);
         if (lowerName.startsWith(prefix)) {
             const fn = lowerName.slice(prefix.length);
             if (THEN_CATCH_FNS.has(fn)) {
-                return { displayName: info.name, type: 'thenCatch' };
+                return { displayName: info.name, type: 'thenCatch', isCatch: fn === 'oncatch' };
             }
             if (FINALLY_FNS.has(fn)) {
-                return { displayName: info.name, type: 'finally' };
+                return { displayName: info.name, type: 'finally', isCatch: false };
             }
         }
     }
@@ -178,15 +211,11 @@ function isOurChainRoot(expr: Expression, namespaces: string[]): boolean {
     if (isDottedGetExpression(ce.callee)) {
         const method = ce.callee.name.text.toLowerCase();
         if (method === 'chain') {
-            const lowerNs = (isVariableExpression(ce.callee.obj)
-                ? (ce.callee.obj as any).name?.text as string
-                : ''
-            ).toLowerCase();
-            return namespaces.some(n => n.toLowerCase() === lowerNs);
+            return isOurNamespace(getDottedName(ce.callee.obj), namespaces);
         }
     } else if (isVariableExpression(ce.callee)) {
         const lowerName = ((ce.callee as any).name?.text as string ?? '').toLowerCase();
-        return namespaces.some(n => lowerName === `${n.toLowerCase()}_chain`);
+        return namespaces.some(n => lowerName === `${flatPrefix(n)}chain`);
     }
     return false;
 }
@@ -252,18 +281,14 @@ function findChainRoot(expr: Expression, namespaces: string[]): CallExpression |
             return findChainRoot(ce.callee.obj, namespaces);
         }
         if (method === 'chain') {
-            const lowerNs = (isVariableExpression(ce.callee.obj)
-                ? (ce.callee.obj as any).name?.text as string
-                : ''
-            ).toLowerCase();
-            if (namespaces.some(n => n.toLowerCase() === lowerNs)) {
+            if (isOurNamespace(getDottedName(ce.callee.obj), namespaces)) {
                 return ce;
             }
         }
     } else if (isVariableExpression(ce.callee)) {
         const lowerName = ((ce.callee as any).name?.text as string ?? '').toLowerCase();
         for (const ns of namespaces) {
-            if (lowerName === `${ns.toLowerCase()}_chain`) {
+            if (lowerName === `${flatPrefix(ns)}chain`) {
                 return ce;
             }
         }
@@ -319,15 +344,20 @@ function detectPromiseCallContext(beforeCursor: string, namespaces: string[]): P
     }
 
     for (const ns of namespaces) {
-        const lns = ns.toLowerCase();
-        if (callSite.endsWith(`${lns}.onthen`) || callSite.endsWith(`${lns}_onthen`) ||
-            callSite.endsWith(`${lns}.oncatch`) || callSite.endsWith(`${lns}_oncatch`)) {
+        const dotted = `${ns.toLowerCase()}.`;
+        const flat = flatPrefix(ns);
+        // the name must start at an identifier boundary so `notpromises.onThen` doesn't match `promises.onThen`
+        const endsWithFn = (fn: string) => [dotted, flat].some(prefix => {
+            const idx = callSite.length - (prefix.length + fn.length);
+            return callSite.endsWith(prefix + fn) && (idx === 0 || !/[a-z0-9_.]/.test(callSite[idx - 1]));
+        });
+        if (endsWithFn('onthen') || endsWithFn('oncatch')) {
             return { fnType: 'thenCatch', argIndex: argIndex };
         }
-        if (callSite.endsWith(`${lns}.onfinally`) || callSite.endsWith(`${lns}_onfinally`)) {
+        if (endsWithFn('onfinally')) {
             return { fnType: 'finally', argIndex: argIndex };
         }
-        if (callSite.endsWith(`${lns}.chain`) || callSite.endsWith(`${lns}_chain`)) {
+        if (endsWithFn('chain')) {
             return { fnType: 'chain', argIndex: argIndex };
         }
     }
@@ -373,7 +403,7 @@ function makeDiagnostic(
         severity: DiagnosticSeverity.Warning,
         source: 'roku-promises-plugin',
         code: PromisesDiagnosticCode.ContextParamMissing,
-        message: `'${displayName}' was called with a context argument, but the inline callback has no parameter to receive it. ${hint}`,
+        message: `'${displayName}' was called with a context argument, but the inline callback has no parameter to receive it, so the library will log a [promises.error] and call it again without the context. ${hint}`,
         data: insertPosition ? { insertPosition: insertPosition, insertText: insertText } : undefined,
     };
 }
@@ -409,11 +439,39 @@ function makeExtraParamDiagnostic(
     return {
         file: file,
         range: callbackArg.range,
-        severity: DiagnosticSeverity.Error,
+        severity: DiagnosticSeverity.Warning,
         source: 'roku-promises-plugin',
         code: PromisesDiagnosticCode.ExtraCallbackParam,
-        message: `'${displayName}' does not pass a context argument, but the inline callback declares extra parameter(s) that will never receive a value — this will crash at runtime. Remove the extra parameter(s) or pass a context argument.`,
+        message: `'${displayName}' does not pass a context argument, but the inline callback declares extra parameter(s) that will not receive a real value. The library will log a [promises.error], retry the call, and pass a placeholder 0 for the extra parameter(s). Remove them or pass a context argument.`,
         data: (deleteStart && deleteEnd) ? { deleteRange: { start: deleteStart, end: deleteEnd } } : undefined,
+    };
+}
+
+/**
+ * Builds a PRMS1004 diagnostic for a `.then`/`.catch` callback that is used without a context but declares
+ * no parameters, so it can't receive the resolved/rejected value. The library retries it with fewer args
+ * (logging `[promises.error]`), which is slow; declaring `(value)` avoids that.
+ */
+function makeMissingValueParamDiagnostic(
+    displayName: string,
+    isCatch: boolean,
+    callbackArg: Expression,
+    file: BscFile,
+): BsDiagnostic | null {
+    if (!callbackArg.range) {
+        return null;
+    }
+    const fn = callbackArg as FunctionExpression;
+    const paramName = isCatch ? 'error' : 'value';
+    const insertPosition = fn.leftParen.range?.end;
+    return {
+        file: file,
+        range: callbackArg.range,
+        severity: DiagnosticSeverity.Warning,
+        source: 'roku-promises-plugin',
+        code: PromisesDiagnosticCode.MissingValueParam,
+        message: `'${displayName}' callback declares no parameters, but it is always called with the ${isCatch ? 'rejection reason' : 'resolved value'} first. The library will log a [promises.error] and retry the call with fewer arguments. Add a \`${paramName}\` parameter (e.g. \`function(${paramName})\`).`,
+        data: insertPosition ? { insertPosition: insertPosition, insertText: paramName } : undefined,
     };
 }
 
@@ -457,6 +515,12 @@ function checkFile(file: BscFile, namespaces: string[]): void {
                             } else if (!hasContext && paramCount > max) {
                                 // PRMS1003: no context but callback declares extra params that will crash
                                 const diag = makeExtraParamDiagnostic(match.displayName, isFinally, cbArg, file);
+                                if (diag) {
+                                    diagnostics.push(diag);
+                                }
+                            } else if (!hasContext && !isFinally && paramCount === 0) {
+                                // PRMS1004: .then/.catch always receives the value, so a zero-param callback gets retried
+                                const diag = makeMissingValueParamDiagnostic(match.displayName, match.isCatch, cbArg, file);
                                 if (diag) {
                                     diagnostics.push(diag);
                                 }
@@ -519,6 +583,12 @@ function checkFile(file: BscFile, namespaces: string[]): void {
                     if (diag) {
                         diagnostics.push(diag);
                     }
+                } else if (!chainHasContext && !isChainFinally && paramCount === 0) {
+                    // PRMS1004: .then/.catch always receives the value, so a zero-param callback gets retried
+                    const diag = makeMissingValueParamDiagnostic(`.${method}`, method === 'catch', cbArg, file);
+                    if (diag) {
+                        diagnostics.push(diag);
+                    }
                 }
             },
 
@@ -575,17 +645,27 @@ function detectNamespaces(program: Program, options: PromisesPluginOptions): str
 
     if (options.alias) {
         const aliases = Array.isArray(options.alias) ? options.alias : [options.alias];
-        aliases.forEach(a => result.add(a));
+        for (const alias of aliases) {
+            result.add(alias);
+            if (alias.includes('_')) {
+                result.add(alias.replace(/_/g, '.'));
+            }
+        }
         return [...result];
     }
 
-    // Auto-detect from roku_modules directory layout
+    // Auto-detect from roku_modules directory layout. ropm copies a package into
+    // `<rootDir>/source/roku_modules/<alias>/promises.brs` (the older `roku_modules/<alias>/source/promises.brs` layout is accepted too).
     const filesMap = (program as any).files as Record<string, unknown> | undefined;
     for (const path of Object.keys(filesMap ?? {})) {
         const normalized = path.replace(/\\/g, '/');
-        const m = /roku_modules\/([^/]+)\/source\/promises\.(?:brs|d\.bs)$/i.exec(normalized);
+        const m = /roku_modules\/([^/]+)\/(?:source\/)?promises\.(?:brs|d\.bs)$/i.exec(normalized);
         if (m) {
             result.add(m[1]);
+            // ropm turns `rokucommunity_promises` into the BrighterScript namespace `rokucommunity.promises`
+            if (m[1].includes('_')) {
+                result.add(m[1].replace(/_/g, '.'));
+            }
         }
     }
 
@@ -652,7 +732,20 @@ function promisesPlugin(options: PromisesPluginOptions = {}): Plugin {
 
             // ── Per-diagnostic quick fixes ────────────────────────────────────
             for (const diag of event.diagnostics) {
-                if (diag.code === PromisesDiagnosticCode.ContextParamMissing && diag.data?.insertPosition) {
+                if (diag.code === PromisesDiagnosticCode.MissingValueParam && diag.data?.insertPosition) {
+                    event.codeActions.push(codeActionUtil.createCodeAction({
+                        title: `Add missing '${diag.data.insertText}' parameter`,
+                        diagnostics: [diag],
+                        isPreferred: true,
+                        kind: CodeActionKind.QuickFix,
+                        changes: [{
+                            type: 'insert',
+                            filePath: srcPath,
+                            position: diag.data.insertPosition,
+                            newText: diag.data.insertText,
+                        } as InsertChange],
+                    }));
+                } else if (diag.code === PromisesDiagnosticCode.ContextParamMissing && diag.data?.insertPosition) {
                     event.codeActions.push(codeActionUtil.createCodeAction({
                         title: 'Add missing context parameter',
                         diagnostics: [diag],
@@ -707,6 +800,23 @@ function promisesPlugin(options: PromisesPluginOptions = {}): Plugin {
                     diagnostics: allContextParam,
                     kind: CodeActionKind.QuickFix,
                     changes: allContextParam.map(d => ({
+                        type: 'insert',
+                        filePath: srcPath,
+                        position: d.data.insertPosition,
+                        newText: d.data.insertText,
+                    } as InsertChange)),
+                }));
+            }
+
+            const allValueParam = allFileDiags.filter(
+                d => d.code === PromisesDiagnosticCode.MissingValueParam && d.data?.insertPosition
+            );
+            if (allValueParam.length > 1) {
+                event.codeActions.push(codeActionUtil.createCodeAction({
+                    title: `Add missing value parameter to all callbacks in file (${allValueParam.length})`,
+                    diagnostics: allValueParam,
+                    kind: CodeActionKind.QuickFix,
+                    changes: allValueParam.map(d => ({
                         type: 'insert',
                         filePath: srcPath,
                         position: d.data.insertPosition,
@@ -892,6 +1002,8 @@ namespace promisesPlugin {
     export const MISSING_CONTEXT_PARAM_CODE = PromisesDiagnosticCode.ContextParamMissing;
     /** The diagnostic code emitted when the callback declares extra parameters that will never receive a value. */
     export const EXTRA_CALLBACK_PARAM_CODE = PromisesDiagnosticCode.ExtraCallbackParam;
+    /** The diagnostic code emitted when a `.then`/`.catch` callback without context declares no parameters. */
+    export const MISSING_VALUE_PARAM_CODE = PromisesDiagnosticCode.MissingValueParam;
     export import DiagnosticCode = PromisesDiagnosticCode;
     export type Options = PromisesPluginOptions;
 }
