@@ -733,9 +733,9 @@ describe('roku-promises-plugin', () => {
 
         it('suggests "error" for catch and "value" for then', () => {
             const thenDiag = validateValueParam('promises.onThen(promise, sub() end sub)')[0];
-            expect(thenDiag.data.insertText).to.equal('value');
+            expect(thenDiag.data.newParams).to.equal('value');
             const catchDiag = validateValueParam('promises.onCatch(promise, sub() end sub)')[0];
-            expect(catchDiag.data.insertText).to.equal('error');
+            expect(catchDiag.data.newParams).to.equal('error');
         });
 
         it('never fires for finally (zero params is correct without context)', () => {

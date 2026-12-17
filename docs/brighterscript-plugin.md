@@ -1,0 +1,174 @@
+# BrighterScript plugin
+
+`@rokucommunity/promises` ships with a [BrighterScript](https://github.com/rokucommunity/brighterscript) plugin that checks your promise code at compile time. It flags callbacks whose parameters don't match what the library passes them, and chains that are returned without `.toPromise()`. In VS Code you also get quick fixes, hover docs for chain callbacks, and callback snippets.
+
+## Install
+
+You need BrighterScript 0.65 or newer in your project, plus `@rokucommunity/promises` installed from npm (for example through [ropm](https://github.com/rokucommunity/ropm)).
+
+**1. Create a plugin file** in your project root, for example `bsplugin-promises.js`:
+
+```js
+module.exports = require('@rokucommunity/promises/plugin')();
+```
+
+**2. Add it to `bsconfig.json`:**
+
+```json
+{
+    "plugins": ["./bsplugin-promises.js"]
+}
+```
+
+Run `npx bsc` (or reload VS Code) and the diagnostics show up. There is nothing else to configure for most projects.
+
+### How it finds the library
+
+The plugin recognizes calls through any of these names:
+
+| How you installed it | Calls it recognizes |
+| --- | --- |
+| Copied into your project, or the library's own repo | `promises.onThen(...)`, `promises.chain(...)` |
+| ropm, default name | `rokucommunity.promises.onThen(...)` and `rokucommunity_promises_onThen(...)` |
+| ropm with `--alias myProm` | `myProm.onThen(...)` and `myProm_onThen(...)` |
+
+For ropm installs it detects the name by looking for `source/roku_modules/<name>/promises.brs` in your project. Matching is case-insensitive, like BrightScript.
+
+If your layout is unusual, pass the name yourself. A list works too:
+
+```js
+module.exports = require('@rokucommunity/promises/plugin')({ alias: 'myProm' });
+module.exports = require('@rokucommunity/promises/plugin')({ alias: ['myProm', 'other'] });
+```
+
+## What it flags
+
+Callbacks should declare exactly the parameters the library passes. A context is only passed when you supply one:
+
+| Listener | With context | Without context |
+| --- | --- | --- |
+| `.then()` / `.catch()` | `function(value, context)` | `function(value)` |
+| `.finally()` | `sub(context)` | `sub()` |
+
+When the count is wrong the library still calls your callback, but it logs `[promises.error]`, retries with other argument counts (each one costs an exception), and sometimes hands you a placeholder `0` in place of the context. The plugin catches this before it ships.
+
+Everything below applies to the direct functions (`promises.onThen`, `onCatch`, `onFinally`) and to the chain API (`promises.chain(...).then/.catch/.finally`). Only inline `function`/`sub` callbacks are checked. A callback passed as a variable can't be checked statically, so it's skipped.
+
+### PRMS1001: context passed, callback can't receive it
+
+```brighterscript
+promises.onThen(promise, sub(response)
+    print response
+end sub, context)
+```
+
+```
+source/main.bs:5:38 - warning BSPRMS1001: 'promises.onThen' was called with a context argument, but the
+inline callback has no parameter to receive it ... Add a second parameter to receive it (e.g. `function(value, context)`).
+```
+
+Fix: `sub(response, context)`. The same applies to the chain API when `chain()` was given a context:
+
+```brighterscript
+promises.chain(promise, context).then(function(response)   ' PRMS1001
+    print response
+end function)
+```
+
+### PRMS1003: callback declares more parameters than are passed
+
+```brighterscript
+promises.onThen(promise, sub(response, ctx)   ' no context was passed, so ctx would be 0
+    print response
+end sub)
+```
+
+Fix: remove `ctx`, or pass a context as the third argument.
+
+### PRMS1004: `.then` / `.catch` callback with no parameters
+
+```brighterscript
+promises.chain(promise).then(sub()   ' the value is always passed
+    print "done"
+end sub)
+```
+
+Fix: `sub(value)`. This is the one `.finally` never triggers, because a `.finally` callback without context correctly takes zero parameters.
+
+### PRMS1002: chain returned without `.toPromise()`
+
+`promises.chain()` and everything after it returns a chain builder, which is a plain associative array. It isn't a Promise node, so anything that observes or awaits the result breaks.
+
+```brighterscript
+function loadData() as object
+    return promises.chain(fetchData()).then(function(result)   ' PRMS1002
+        return promises.resolve(result.items)
+    end function)
+end function
+```
+
+Fix: end the chain with `.toPromise()`:
+
+```brighterscript
+function loadData() as object
+    return promises.chain(fetchData()).then(function(result)
+        return promises.resolve(result.items)
+    end function).toPromise()
+end function
+```
+
+This also applies to a chain returned from inside a `.then()` callback.
+
+### Correct code is left alone
+
+```brighterscript
+promises.onThen(promise, sub(value, context) end sub, context)
+promises.onFinally(promise, sub() end sub)
+promises.chain(promise, context).then(function(value, context) end function).toPromise()
+promises.onThen(promise, myCallback, context)      ' variable callbacks aren't checked
+```
+
+## Quick fixes
+
+Every diagnostic has a quick fix (the lightbulb in VS Code, or `Ctrl+.`). When a file has two or more of the same diagnostic you also get a "fix all in file" action.
+
+| Diagnostic | Quick fix |
+| --- | --- |
+| PRMS1001 | Add missing context parameter |
+| PRMS1002 | Add `.toPromise()` |
+| PRMS1003 | Remove extra parameter(s) |
+| PRMS1004 | Add missing `value` / `error` parameter |
+
+## Editor help
+
+- **Hover**: hover `.then`, `.catch` or `.finally` in a `promises.chain(...)` call to see the callback signature. It includes `context` when `chain()` was given one.
+- **Completions**: when typing the callback argument of `onThen`, `onCatch`, `onFinally` or the context argument of `chain`, you get snippets like `function(value, context)` with tab stops.
+
+## Turning diagnostics off
+
+Diagnostics are warnings, so they don't fail a build. To silence a code for some files, use `diagnosticFilters`:
+
+```json
+{
+    "diagnosticFilters": [
+        { "src": "source/legacy/**/*.bs", "codes": ["PRMS1001", "PRMS1004"] }
+    ]
+}
+```
+
+For a single line, use BrighterScript's comment: `' bs:disable-next-line: PRMS1003`.
+
+## Diagnostic reference
+
+| Code | Constant | Meaning |
+| --- | --- | --- |
+| `PRMS1001` | `DiagnosticCode.ContextParamMissing` | Context passed, callback has no parameter for it |
+| `PRMS1002` | `DiagnosticCode.ChainMissingToPromise` | Chain returned without `.toPromise()` |
+| `PRMS1003` | `DiagnosticCode.ExtraCallbackParam` | No context passed, callback declares extra parameter(s) |
+| `PRMS1004` | `DiagnosticCode.MissingValueParam` | `.then`/`.catch` callback (no context) declares no parameters |
+
+## Limitations
+
+- Only inline callbacks are checked, not callbacks stored in variables or defined elsewhere.
+- A chain builder stored in a variable (`c = promises.chain(p, ctx)`, later `c.then(...)`) isn't followed. Call `.then` directly on the `chain()` expression to get checking.
+- Detection relies on the call names above. A promise library under some other wrapper function isn't recognized.
