@@ -124,6 +124,25 @@ end function
 
 Notice how the context is made avaiable inside your callback? Under the hood, we store the promise, the callback, and context all in a secret `m` variable, so they never pass through any node boundaries. That means you can store literally any variable you want on there, without worrying about the data getting stripped away by SceneGraph's data sanitization process. (don't worry, we clean all that stuff up when the promise resolves so there's no memory leaks)
 
+### Callback parameters
+**Declare your callbacks with exactly the parameters they receive.** BrightScript crashes when a function is called with a different number of arguments than it declares, and it has no way to ask a function how many it declares.
+
+| Listener | With `context` | Without `context` |
+| --- | --- | --- |
+| `.then()` / `.catch()` | `function(value, context)` | `function(value)` |
+| `.finally()` | `sub(context)` | `sub()` |
+
+If you get this wrong, we'll try to recover, but **you should not rely on it.** When a callback is declared with the wrong parameters, the library prints a `[promises.error]` warning with a stack trace and calls it again with a different number of arguments until one works:
+
+| Listener | Order tried |
+| --- | --- |
+| `.then()` / `.catch()` with `context` | `(value, context)` → `(value)` → `()` |
+| `.then()` / `.catch()` without `context` | `(value)` → `()` → `(value, 0)` |
+| `.finally()` with `context` | `(context)` → `()` |
+| `.finally()` without `context` | `()` → `(0)` |
+
+Every failed attempt throws and catches an exception, which is slow, and a recovered callback may get a placeholder `0` for `context` or lose `value`. If you see that warning, fix the callback. If none of the attempts work, the promise returned by the listener is rejected with the wrong-number-of-parameters error (241).
+
 ### Chaining
 Building on the previous example, there are situations where you may want to run several async operations in a row, waiting for each to complete before moving on to the next. That's where `promises.chain()` comes in. It handles chaining multiple async operations, and handling errors in the flow as well.
 
