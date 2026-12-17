@@ -1,6 +1,6 @@
 {
     "compilerOptions": {
-        "outDir": "./dist/plugin",
+        "outDir": "./dist-plugin",
         "rootDir": "./plugin",
         "module": "commonjs",
         "target": "es2018",

@@ -34,6 +34,8 @@ The plugin recognizes calls through any of these names:
 
 For ropm installs it detects the name by looking for `source/roku_modules/<name>/promises.brs` in your project. Matching is case-insensitive, like BrightScript.
 
+> **Using an alias?** An aliased install lives in `node_modules` under the alias, so require the plugin from there: `require('myProm/plugin')` instead of `require('@rokucommunity/promises/plugin')`.
+
 If your layout is unusual, pass the name yourself. A list works too:
 
 ```js

@@ -4,12 +4,15 @@
  * 2. renames the package so that npm caching won't accidentally use a cached version from a previous run
  * 3. installs the package with an alias (to ensure ropm is prefixing things correctly)
  * 4. do a brighterscript validation of the package to ensure there are no issues
+ * 5. make sure ropm only copied Roku files into the project (not the BrighterScript plugin)
+ * 6. load the bundled BrighterScript plugin and make sure it flags mistakes for both the default ropm name and a custom alias
  */
 
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import * as fsExtra from 'fs-extra';
 import * as semver from 'semver';
 import * as path from 'path';
+import * as assert from 'assert';
 
 const rootDir = path.resolve(__dirname, '../');
 const tempDir = path.resolve(rootDir, '.tmp');
@@ -55,6 +58,7 @@ function run() {
         cwd: testProjectDir,
         stdio: 'inherit'
     });
+    verifyRopmOnlyCopiedRokuFiles(testProjectDir);
 
     //create a brighterscript project that uses the stuff from promises
     fsExtra.outputJsonSync(`${testProjectDir}/bsconfig.json`, {
@@ -92,6 +96,95 @@ function run() {
         cwd: testProjectDir,
         stdio: 'inherit'
     });
+
+    verifyPlugin(testProjectDir, 'rokucommunity.promises', '@rokucommunity/promises');
+
+    testCustomAlias();
+}
+
+/**
+ * Installs the package again in a fresh project under a custom ropm alias, then checks the plugin picks the alias up.
+ * (This is a separate project because ropm folds two installs of the same package into one folder.)
+ */
+function testCustomAlias() {
+    const aliasProjectDir = path.resolve(tempDir, 'alias-project');
+    fsExtra.emptydirSync(aliasProjectDir);
+    execSync(`npm init -y`, { cwd: aliasProjectDir, stdio: 'inherit' });
+    execSync(`npm i brighterscript ropm --save-dev`, { cwd: aliasProjectDir, stdio: 'inherit' });
+    execSync(`npm i "myprom@file:${renamedPackagePath}"`, { cwd: aliasProjectDir, stdio: 'inherit' });
+    execSync(`npx ropm install`, { cwd: aliasProjectDir, stdio: 'inherit' });
+    fsExtra.outputJsonSync(`${aliasProjectDir}/bsconfig.json`, {
+        rootDir: aliasProjectDir,
+        createPackage: false,
+        diagnosticFilters: [{ 'src': 'source/roku_modules/**/*.bs', 'codes': [1001] }]
+    });
+    verifyRopmOnlyCopiedRokuFiles(aliasProjectDir);
+    verifyPlugin(aliasProjectDir, 'myprom', 'myprom');
+}
+
+/**
+ * ropm copies every folder under the package's `packageRootDir`, so anything non-Roku (like the BrighterScript plugin)
+ * must live outside of it or it ends up in the consumer's project.
+ */
+function verifyRopmOnlyCopiedRokuFiles(projectDir: string) {
+    const allowed = ['source', 'components', 'node_modules', '.git'];
+    const unexpected = fsExtra.readdirSync(projectDir).filter((name) => {
+        return !allowed.includes(name) && !/^(package(-lock)?\.json|bsconfig\.json|.*\.js)$/.exec(name);
+    });
+    assert.deepStrictEqual(unexpected, [], `ropm copied unexpected folders into the project: ${unexpected.join(', ')}`);
+    for (const dir of ['source', 'components']) {
+        const jsFiles = fsExtra.readdirSync(`${projectDir}/${dir}`, { recursive: true } as any)
+            .map(String)
+            .filter((file) => /\.(js|ts|map)$/.exec(file));
+        assert.deepStrictEqual(jsFiles, [], `unexpected non-Roku files in ${dir}/: ${jsFiles.join(', ')}`);
+    }
+}
+
+/**
+ * Loads the plugin from the installed package and checks that it flags one of each mistake through the given
+ * namespace (the dotted namespace, the flat `ns_fn` style, and `.toPromise()`), but leaves correct code alone.
+ * @param projectDir the project the package was installed into
+ * @param namespace the ropm namespace the package was installed under, e.g. `rokucommunity.promises` or `myprom`
+ * @param npmName the folder name in `node_modules` the plugin is required from (an aliased install uses the alias)
+ */
+function verifyPlugin(projectDir: string, namespace: string, npmName: string) {
+    const flat = namespace.replace(/\./g, '_');
+    fsExtra.outputFileSync(`${projectDir}/bsplugin-promises.js`, `module.exports = require('${npmName}/plugin')();`);
+    const bsconfigPath = `${projectDir}/bsconfig.json`;
+    const bsconfig = fsExtra.readJsonSync(bsconfigPath);
+    bsconfig.plugins = ['./bsplugin-promises.js'];
+    fsExtra.outputJsonSync(bsconfigPath, bsconfig);
+
+    fsExtra.outputFileSync(`${projectDir}/source/plugin-check.bs`, `
+        sub pluginCheck(p as object, ctx as object)
+            'PRMS1001: context passed but callback can't receive it
+            ${namespace}.onThen(p, sub(v)
+            end sub, ctx)
+            'PRMS1003: extra param with no context
+            ${namespace}.chain(p).then(sub(v, extra)
+            end sub)
+            'PRMS1004: flat function style, no params
+            ${flat}_onCatch(p, sub()
+            end sub)
+            'correct usage must not be flagged
+            ${namespace}.onThen(p, sub(v, c)
+            end sub, ctx)
+            ${namespace}.onFinally(p, sub()
+            end sub)
+        end sub
+        function pluginCheckReturn(p as object) as object
+            'PRMS1002: chain returned without .toPromise()
+            return ${namespace}.chain(p).then(sub(v)
+            end sub)
+        end function
+    `);
+
+    const result = spawnSync('npx', ['bsc', '--loglevel', 'warn'], { cwd: projectDir, encoding: 'utf8', shell: true });
+    const output = `${result.stdout}${result.stderr}`;
+    console.log(output);
+    const codes = [...output.matchAll(/plugin-check\.bs:\d+:\d+ - warning BS(PRMS\d+)/g)].map((m) => m[1]).sort();
+    assert.deepStrictEqual(codes, ['PRMS1001', 'PRMS1002', 'PRMS1003', 'PRMS1004'], `unexpected plugin diagnostics for ${namespace}:\n${output}`);
+    assert.ok(!/error BS/.exec(output), `unexpected compile errors for ${namespace}:\n${output}`);
 }
 
 try {

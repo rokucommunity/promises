@@ -47,13 +47,13 @@
     "typescript": "^5.2.2"
   },
   "exports": {
-    "./plugin": "./dist/plugin/index.js"
+    "./plugin": "./dist-plugin/index.js"
   },
   "files": [
     "dist/components/Promise.xml",
     "dist/source/promises.brs",
     "dist/source/promises.d.bs",
-    "dist/plugin"
+    "dist-plugin"
   ],
   "peerDependencies": {
     "brighterscript": ">=0.65.0"
