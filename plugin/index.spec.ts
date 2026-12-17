@@ -551,7 +551,7 @@ describe('roku-promises-plugin', () => {
                 promises.onThen(promise, function() end function, myContext)
             `));
             const actions = codeActionsFor(DIAG_CODE);
-            const fixAll = actions.find(a => a.title.includes('all') && a.title.includes('(2)'));
+            const fixAll = actions.find(a => a.title.includes('in file (2)'));
             expect(fixAll).to.exist;
             expect(insertedTexts(fixAll!)).to.have.lengthOf(2);
         });
@@ -561,7 +561,7 @@ describe('roku-promises-plugin', () => {
                 'promises.onThen(promise, function() end function, myContext)'
             ));
             const actions = codeActionsFor(DIAG_CODE);
-            const fixAll = actions.find(a => a.title.includes('all'));
+            const fixAll = actions.find(a => a.title.includes('in file ('));
             expect(fixAll).to.be.undefined;
         });
     });
@@ -575,7 +575,7 @@ describe('roku-promises-plugin', () => {
                 end function
             `);
             const actions = codeActionsFor(CHAIN_RETURN_CODE);
-            const fix = actions.find(a => a.title.includes('.toPromise()'));
+            const fix = actions.find(a => a.title === 'Add \'.toPromise()\'');
             expect(fix).to.exist;
             expect(fix!.isPreferred).to.be.true;
             expect(insertedTexts(fix!)).to.deep.equal(['.toPromise()']);
@@ -593,7 +593,7 @@ describe('roku-promises-plugin', () => {
                 end function
             `);
             const actions = codeActionsFor(CHAIN_RETURN_CODE);
-            const fixAll = actions.find(a => a.title.includes('all') && a.title.includes('(2)'));
+            const fixAll = actions.find(a => a.title.includes('in file (2)'));
             expect(fixAll).to.exist;
             expect(insertedTexts(fixAll!)).to.deep.equal(['.toPromise()', '.toPromise()']);
         });
@@ -606,7 +606,7 @@ describe('roku-promises-plugin', () => {
                 end function
             `);
             const actions = codeActionsFor(CHAIN_RETURN_CODE);
-            const fixAll = actions.find(a => a.title.includes('all'));
+            const fixAll = actions.find(a => a.title.includes('in file ('));
             expect(fixAll).to.be.undefined;
         });
     });
@@ -649,7 +649,7 @@ describe('roku-promises-plugin', () => {
                 promises.onCatch(promise, function(err, ctx) end function)
             `));
             const actions = codeActionsFor(EXTRA_PARAM_CODE);
-            const fixAll = actions.find(a => a.title.includes('all') && a.title.includes('(2)'));
+            const fixAll = actions.find(a => a.title.includes('in file (2)'));
             expect(fixAll).to.exist;
             expect(deleteCount(fixAll!)).to.equal(2);
         });
@@ -659,7 +659,7 @@ describe('roku-promises-plugin', () => {
                 'promises.onThen(promise, function(value, ctx) end function)'
             ));
             const actions = codeActionsFor(EXTRA_PARAM_CODE);
-            const fixAll = actions.find(a => a.title.includes('all'));
+            const fixAll = actions.find(a => a.title.includes('in file ('));
             expect(fixAll).to.be.undefined;
         });
     });
