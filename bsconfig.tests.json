@@ -1,26 +1,29 @@
 {
-	"stagingDir": "./dist",
-	"extends": "./bsconfig.json",
-	"retainStagingDir": true,
-	"createPackage": false,
-	"files": [
-		"**/*"
-	],
-	"plugins": [
-		"rooibos-roku"
-	],
-	"rooibos": {
-		"isRecordingCodeCoverage": false,
-		"testsFilePattern": null,
-		"tags": [
-			"!integration",
-			"!deprecated",
-			"!fixme"
-		],
-		"showOnlyFailures": true,
-		"catchCrashes": true,
-		"lineWidth": 70,
-		"failFast": false,
-		"sendHomeOnFinish": false
-	}
+    "extends": "./bsconfig.json",
+    "files": [
+        "**/*"
+    ],
+    "plugins": [
+        "rooibos-roku"
+    ],
+    "rooibos": {
+        "codeCoverage": true,
+        "isGlobalMethodMockingEnabled": true,
+        "testsFilePattern": null,
+        "tags": [
+            "!integration",
+            "!deprecated",
+            "!fixme",
+            "!stress"
+        ],
+        "showOnlyFailures": true,
+        "catchCrashes": true,
+        "lineWidth": 70,
+        "failFast": false,
+        "sendHomeOnFinish": false,
+        "colorizeOutput": true,
+        "reporters": [
+            "mocha"
+        ]
+    }
 }

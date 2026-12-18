@@ -5,3 +5,5 @@ dist
 *.tgz
 .env
 .DS_Store
+.tmp
+coverage

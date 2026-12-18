@@ -1,5 +1,5 @@
 /**
- * the github releases package should INCLUDE the `promises_` prefixes, so run this script 
+ * the github releases package should INCLUDE the `promises_` prefixes, so run this script
  * right afer the brighterscript build, before regex renaming
  */
 import { rokuDeploy } from 'roku-deploy';
@@ -15,9 +15,9 @@ async function run() {
     execSync('npm run build', { cwd: s`${__dirname}/..`, stdio: 'inherit' });
 
     setVersionNumber();
-    await removeBslib();
+    removeBslib();
     await createGithubReleaseZip();
-    await prepareForNpm();
+    prepareForNpm();
 
     execSync('npm pack', { cwd: s`${__dirname}/..`, stdio: 'inherit' });
 }
@@ -26,6 +26,7 @@ function setVersionNumber() {
     //remove the bslib script import because we're not actually using anything from it
     replaceInFile(s`${distDir}/components/Promise.xml`, versionReplacement);
     replaceInFile(s`${distDir}/source/promises.brs`, versionReplacement);
+    replaceInFile(s`${distDir}/source/promises.d.bs`, versionReplacement);
     replaceInFile(s`${distDir}/source/promises.d.bs`, versionReplacement);
 }
 
@@ -50,7 +51,7 @@ async function createGithubReleaseZip() {
     );
 }
 
-async function prepareForNpm() {
+function prepareForNpm() {
     //remove the `promises_` namespace
     replaceInFile(s`${distDir}/source/promises.brs`,
         [/\bpromises_/g, ''],
@@ -59,8 +60,10 @@ async function prepareForNpm() {
 
     //remove the `promises.namespace stuff` from d.bs files
     replaceInFile(s`${distDir}/source/promises.d.bs`,
+        [/\bpromises_/g, ''],
         [/namespace promises\r?\n/, ''],
-        [/end namespace\r?\n\s*namespace promises\.internal/, 'namespace internal'],
+        [/end namespace\r?\n\s*namespace promises\.configuration/, 'namespace configuration'],
+        [/namespace promises\.internal/, 'namespace internal'],
         versionReplacement
     );
 }
