@@ -46,11 +46,11 @@ interface PromisesPluginOptions {
 /** Diagnostic codes emitted by the promises plugin. */
 enum PromisesDiagnosticCode {
     /** A context argument was passed but the inline callback has no parameter to receive it. */
-    ContextParamMissing = 'promises-context-param-missing',
+    MissingContextParam = 'promises-missing-context-param',
     /** A chain expression was returned without calling `.toPromise()` first. */
-    ChainMissingToPromise = 'promises-chain-missing-to-promise',
+    MissingToPromise = 'promises-missing-topromise',
     /** No context was passed but the inline callback declares extra params (the library passes a placeholder `0`). */
-    ExtraCallbackParam = 'promises-extra-callback-param',
+    ExtraParam = 'promises-extra-param',
     /** A `.then`/`.catch` callback without context declares no params, so it can't receive the value. */
     MissingValueParam = 'promises-missing-value-param',
 }
@@ -157,7 +157,7 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
         const text = (actual === 0 ? '' : ', ') + missing;
         const fix = anchor ? { insert: { position: anchor, text: text } } : undefined;
         return hasContext
-            ? make(PromisesDiagnosticCode.ContextParamMissing, `'${displayName}' is given a context, but the callback can't receive it. Add \`${missing}\`.`, fix)
+            ? make(PromisesDiagnosticCode.MissingContextParam, `'${displayName}' is given a context, but the callback can't receive it. Add \`${missing}\`.`, fix)
             : make(PromisesDiagnosticCode.MissingValueParam, `'${displayName}' callbacks are called with the ${valueName}. Add a \`${valueName}\` parameter.`, fix);
     }
 
@@ -168,7 +168,7 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
     const start = expected.length === 0 ? fn.leftParen.range?.end : fn.parameters[expected.length - 1].range?.end;
     const end = fn.rightParen.range?.start;
     return make(
-        PromisesDiagnosticCode.ExtraCallbackParam,
+        PromisesDiagnosticCode.ExtraParam,
         `'${displayName}' has no context, so extra callback params get 0. Remove them or pass one.`,
         start && end ? { remove: { start: start, end: end } } : undefined
     );
@@ -212,7 +212,7 @@ function checkFile(file: BscFile, namespaces: string[]): void {
                     range: node.range,
                     severity: DiagnosticSeverity.Warning,
                     source: SOURCE,
-                    code: PromisesDiagnosticCode.ChainMissingToPromise,
+                    code: PromisesDiagnosticCode.MissingToPromise,
                     message: `Chain returned without '.toPromise()'. Add it to return a Promise node.`,
                     data: { fix: node.value.range ? { insert: { position: node.value.range.end, text: '.toPromise()' } } : undefined }
                 });
@@ -230,7 +230,7 @@ function checkFile(file: BscFile, namespaces: string[]): void {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FIX_TITLES: Record<string, { one: (d: BsDiagnostic) => string; all: (count: number) => string }> = {
-    [PromisesDiagnosticCode.ContextParamMissing]: {
+    [PromisesDiagnosticCode.MissingContextParam]: {
         one: () => 'Add missing context parameter',
         all: n => `Add missing context parameter to all callbacks in file (${n})`
     },
@@ -238,11 +238,11 @@ const FIX_TITLES: Record<string, { one: (d: BsDiagnostic) => string; all: (count
         one: d => `Add missing '${d.data.newParams}' parameter`,
         all: n => `Add missing value parameter to all callbacks in file (${n})`
     },
-    [PromisesDiagnosticCode.ExtraCallbackParam]: {
+    [PromisesDiagnosticCode.ExtraParam]: {
         one: () => 'Remove extra parameter(s)',
         all: n => `Remove extra parameter(s) from all callbacks in file (${n})`
     },
-    [PromisesDiagnosticCode.ChainMissingToPromise]: {
+    [PromisesDiagnosticCode.MissingToPromise]: {
         one: () => 'Add \'.toPromise()\'',
         all: n => `Add '.toPromise()' to all chains in file (${n})`
     }
@@ -484,9 +484,9 @@ function promisesPlugin(options: PromisesPluginOptions = {}): Plugin {
 // eslint-disable-next-line @typescript-eslint/no-namespace
 namespace promisesPlugin {
     /** Emitted when context is passed but the callback has no parameter to receive it. */
-    export const MISSING_CONTEXT_PARAM_CODE = PromisesDiagnosticCode.ContextParamMissing;
+    export const MISSING_CONTEXT_PARAM_CODE = PromisesDiagnosticCode.MissingContextParam;
     /** Emitted when the callback declares extra parameters that will never receive a value. */
-    export const EXTRA_CALLBACK_PARAM_CODE = PromisesDiagnosticCode.ExtraCallbackParam;
+    export const EXTRA_PARAM_CODE = PromisesDiagnosticCode.ExtraParam;
     /** Emitted when a `.then`/`.catch` callback without context declares no parameters. */
     export const MISSING_VALUE_PARAM_CODE = PromisesDiagnosticCode.MissingValueParam;
     export import DiagnosticCode = PromisesDiagnosticCode;

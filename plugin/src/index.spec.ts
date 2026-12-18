@@ -306,9 +306,9 @@ describe('roku-promises-plugin', () => {
         });
     });
 
-    // ── promises-extra-callback-param: extra callback params without context ───────────────────────
+    // ── promises-extra-param: extra callback params without context ───────────────────────
 
-    const EXTRA_PARAM_CODE = promisesPlugin.DiagnosticCode.ExtraCallbackParam;
+    const EXTRA_PARAM_CODE = promisesPlugin.DiagnosticCode.ExtraParam;
 
     function validateExtraParam(snippet: string) {
         program.setFile('source/test.bs', inSub(snippet));
@@ -316,7 +316,7 @@ describe('roku-promises-plugin', () => {
         return program.getDiagnostics().filter(d => d.code === EXTRA_PARAM_CODE);
     }
 
-    describe('promises-extra-callback-param: extra callback params without context', () => {
+    describe('promises-extra-param: extra callback params without context', () => {
         it('no diagnostic when onThen callback has 1 param and no context', () => {
             expect(validateExtraParam(
                 'promises.onThen(promise, function(value) end function)'
@@ -427,7 +427,7 @@ describe('roku-promises-plugin', () => {
         return program.getCodeActions(diag.file.srcPath, diag.range);
     }
 
-    const CHAIN_RETURN_CODE = promisesPlugin.DiagnosticCode.ChainMissingToPromise;
+    const CHAIN_RETURN_CODE = promisesPlugin.DiagnosticCode.MissingToPromise;
 
     describe('chain .toPromise()', () => {
         it('no warning when .toPromise() is called', () => {
@@ -533,7 +533,7 @@ describe('roku-promises-plugin', () => {
 
     // ── Code actions ──────────────────────────────────────────────────────────
 
-    describe('code actions: promises-context-param-missing add context parameter', () => {
+    describe('code actions: promises-missing-context-param add context parameter', () => {
         it('inserts "value, context" when callback has 0 params', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.onThen(promise, function() end function, myContext)'
@@ -565,7 +565,7 @@ describe('roku-promises-plugin', () => {
             expect(insertedTexts(fix!)).to.deep.equal(['context']);
         });
 
-        it('offers fix-all when multiple promises-context-param-missing diagnostics exist in the file', () => {
+        it('offers fix-all when multiple promises-missing-context-param diagnostics exist in the file', () => {
             program.setFile('source/test.bs', inSub(`
                 promises.onThen(promise, function() end function, myContext)
                 promises.onThen(promise, function() end function, myContext)
@@ -576,7 +576,7 @@ describe('roku-promises-plugin', () => {
             expect(insertedTexts(fixAll!)).to.have.lengthOf(2);
         });
 
-        it('does not offer fix-all when only one promises-context-param-missing exists', () => {
+        it('does not offer fix-all when only one promises-missing-context-param exists', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.onThen(promise, function() end function, myContext)'
             ));
@@ -586,7 +586,7 @@ describe('roku-promises-plugin', () => {
         });
     });
 
-    describe('code actions: promises-chain-missing-to-promise add .toPromise()', () => {
+    describe('code actions: promises-missing-topromise add .toPromise()', () => {
         it('inserts ".toPromise()" at the end of the chain expression', () => {
             program.setFile('source/test.bs', `
                 function doWork() as object
@@ -601,7 +601,7 @@ describe('roku-promises-plugin', () => {
             expect(insertedTexts(fix!)).to.deep.equal(['.toPromise()']);
         });
 
-        it('offers fix-all when multiple promises-chain-missing-to-promise diagnostics exist in the file', () => {
+        it('offers fix-all when multiple promises-missing-topromise diagnostics exist in the file', () => {
             program.setFile('source/test.bs', `
                 function doWork1() as object
                     return promises.chain(promise).then(function(value)
@@ -618,7 +618,7 @@ describe('roku-promises-plugin', () => {
             expect(insertedTexts(fixAll!)).to.deep.equal(['.toPromise()', '.toPromise()']);
         });
 
-        it('does not offer fix-all when only one promises-chain-missing-to-promise exists', () => {
+        it('does not offer fix-all when only one promises-missing-topromise exists', () => {
             program.setFile('source/test.bs', `
                 function doWork() as object
                     return promises.chain(promise).then(function(value)
@@ -631,7 +631,7 @@ describe('roku-promises-plugin', () => {
         });
     });
 
-    describe('code actions: promises-extra-callback-param remove extra parameter', () => {
+    describe('code actions: promises-extra-param remove extra parameter', () => {
         it('offers "Remove extra parameter(s)" quick fix for onThen', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.onThen(promise, function(value, ctx) end function)'
@@ -663,7 +663,7 @@ describe('roku-promises-plugin', () => {
             expect(deleteCount(fix!)).to.equal(1);
         });
 
-        it('offers fix-all when multiple promises-extra-callback-param diagnostics exist in the file', () => {
+        it('offers fix-all when multiple promises-extra-param diagnostics exist in the file', () => {
             program.setFile('source/test.bs', inSub(`
                 promises.onThen(promise, function(value, ctx) end function)
                 promises.onCatch(promise, function(err, ctx) end function)
@@ -674,7 +674,7 @@ describe('roku-promises-plugin', () => {
             expect(deleteCount(fixAll!)).to.equal(2);
         });
 
-        it('does not offer fix-all when only one promises-extra-callback-param exists', () => {
+        it('does not offer fix-all when only one promises-extra-param exists', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.onThen(promise, function(value, ctx) end function)'
             ));
@@ -763,7 +763,7 @@ describe('roku-promises-plugin', () => {
             expect(validateValueParam('promises.chain(promise).finally(sub() end sub)')).to.be.empty;
         });
 
-        it('does not fire when a context is present (promises-context-param-missing covers that case)', () => {
+        it('does not fire when a context is present (promises-missing-context-param covers that case)', () => {
             expect(validateValueParam('promises.onThen(promise, sub() end sub, myContext)')).to.be.empty;
             expect(validateValueParam('promises.chain(promise, myContext).then(sub() end sub)')).to.be.empty;
         });
@@ -918,9 +918,9 @@ describe('roku-promises-plugin', () => {
         });
     });
 
-    // ── promises-chain-missing-to-promise edge cases ───────────────────────────────────────────────────
+    // ── promises-missing-topromise edge cases ───────────────────────────────────────────────────
 
-    describe('promises-chain-missing-to-promise edge cases', () => {
+    describe('promises-missing-topromise edge cases', () => {
         const run = (ret: string) => pluginDiagnostics(`
             function f() as object
                 ${ret}
@@ -999,25 +999,25 @@ describe('roku-promises-plugin', () => {
     // ── Quick fixes applied to real text ──────────────────────────────────────
 
     describe('quick fixes produce valid, diagnostic-free code', () => {
-        it('promises-context-param-missing: adds "value, context" to a zero-param callback', () => {
+        it('promises-missing-context-param: adds "value, context" to a zero-param callback', () => {
             const { fixed, remaining } = fixAndRevalidate(inSub('promises.onThen(promise, sub() end sub, myContext)'), /Add missing context parameter$/);
             expect(fixed).to.include('sub(value, context)');
             expect(remaining).to.be.empty;
         });
 
-        it('promises-context-param-missing: adds ", context" to a one-param callback', () => {
+        it('promises-missing-context-param: adds ", context" to a one-param callback', () => {
             const { fixed, remaining } = fixAndRevalidate(inSub('promises.onCatch(promise, sub(err as dynamic) end sub, myContext)'), /Add missing context parameter$/);
             expect(fixed).to.include('sub(err as dynamic, context)');
             expect(remaining).to.be.empty;
         });
 
-        it('promises-context-param-missing: adds "context" to a finally callback', () => {
+        it('promises-missing-context-param: adds "context" to a finally callback', () => {
             const { fixed, remaining } = fixAndRevalidate(inSub('promises.chain(promise, myContext).finally(sub() end sub)'), /Add missing context parameter$/);
             expect(fixed).to.include('sub(context)');
             expect(remaining).to.be.empty;
         });
 
-        it('promises-context-param-missing fix-all clears every diagnostic', () => {
+        it('promises-missing-context-param fix-all clears every diagnostic', () => {
             const { remaining } = fixAndRevalidate(inSub(`
                 promises.onThen(promise, sub() end sub, myContext)
                 promises.onCatch(promise, sub(e) end sub, myContext)
@@ -1026,19 +1026,19 @@ describe('roku-promises-plugin', () => {
             expect(remaining).to.be.empty;
         });
 
-        it('promises-extra-callback-param: removes extra params from then and keeps the first', () => {
+        it('promises-extra-param: removes extra params from then and keeps the first', () => {
             const { fixed, remaining } = fixAndRevalidate(inSub('promises.onThen(promise, sub(value, a, b) end sub)'), /^Remove extra parameter\(s\)$/);
             expect(fixed).to.include('sub(value)');
             expect(remaining).to.be.empty;
         });
 
-        it('promises-extra-callback-param: removes all params from finally', () => {
+        it('promises-extra-param: removes all params from finally', () => {
             const { fixed, remaining } = fixAndRevalidate(inSub('promises.onFinally(promise, sub(a) end sub)'), /^Remove extra parameter\(s\)$/);
             expect(fixed).to.include('sub()');
             expect(remaining).to.be.empty;
         });
 
-        it('promises-extra-callback-param fix-all clears every diagnostic', () => {
+        it('promises-extra-param fix-all clears every diagnostic', () => {
             const { remaining } = fixAndRevalidate(inSub(`
                 promises.onThen(promise, sub(v, c) end sub)
                 promises.chain(promise).catch(sub(e, c) end sub).finally(sub(c) end sub)

@@ -158,10 +158,10 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
 
     fsExtra.outputFileSync(`${projectDir}/source/plugin-check.bs`, `
         sub pluginCheck(p as object, ctx as object)
-            'promises-context-param-missing: context passed but callback can't receive it
+            'promises-missing-context-param: context passed but callback can't receive it
             ${namespace}.onThen(p, sub(v)
             end sub, ctx)
-            'promises-extra-callback-param: extra param with no context
+            'promises-extra-param: extra param with no context
             ${namespace}.chain(p).then(sub(v, extra)
             end sub)
             'promises-missing-value-param: flat function style, no params
@@ -174,7 +174,7 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
             end sub)
         end sub
         function pluginCheckReturn(p as object) as object
-            'promises-chain-missing-to-promise: chain returned without .toPromise()
+            'promises-missing-topromise: chain returned without .toPromise()
             return ${namespace}.chain(p).then(sub(v)
             end sub)
         end function
@@ -184,7 +184,7 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
     const output = `${result.stdout}${result.stderr}`;
     console.log(output);
     const codes = [...output.matchAll(/plugin-check\.bs:\d+:\d+ - warning (?:BS)?(promises-[a-z-]+):/g)].map((m) => m[1]).sort();
-    assert.deepStrictEqual(codes, ['promises-chain-missing-to-promise', 'promises-context-param-missing', 'promises-extra-callback-param', 'promises-missing-value-param'], `unexpected plugin diagnostics for ${namespace}:\n${output}`);
+    assert.deepStrictEqual(codes, ['promises-extra-param', 'promises-missing-context-param', 'promises-missing-topromise', 'promises-missing-value-param'], `unexpected plugin diagnostics for ${namespace}:\n${output}`);
     assert.ok(!/error BS/.exec(output), `unexpected compile errors for ${namespace}:\n${output}`);
 }
 

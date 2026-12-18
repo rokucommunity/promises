@@ -222,15 +222,15 @@ Add it to the `plugins` in your `bsconfig.json`:
 It finds a ropm install automatically, including custom aliases. A few examples of what it flags:
 
 ```brighterscript
-' promises-context-param-missing: context is passed, but the callback has no parameter for it
+' promises-missing-context-param: context is passed, but the callback has no parameter for it
 promises.onThen(promise, sub(response)
 end sub, context)
 
-' promises-extra-callback-param: no context is passed, but the callback asks for one
+' promises-extra-param: no context is passed, but the callback asks for one
 promises.chain(promise).then(sub(response, ctx)
 end sub)
 
-' promises-chain-missing-to-promise: the chain builder is returned instead of a Promise
+' promises-missing-topromise: the chain builder is returned instead of a Promise
 return promises.chain(promise).then(sub(response)
 end sub)
 ```

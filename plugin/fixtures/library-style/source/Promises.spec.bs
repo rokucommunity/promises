@@ -9,33 +9,33 @@ class PromisesFixtureSpec extends rooibos.BaseTestSuite
 
     @describe("should be flagged")
 
-    @it("promises-context-param-missing: context passed, callback has no parameter for it")
+    @it("promises-missing-context-param: context passed, callback has no parameter for it")
     function _()
         context = { count: 0 }
-        '@expect promises-context-param-missing
+        '@expect promises-missing-context-param
         promises.onThen(promises.resolve(1), sub(value)
         end sub, context)
-        '@expect promises-context-param-missing
+        '@expect promises-missing-context-param
         promises.onCatch(promises.reject("x"), sub(error)
         end sub, context)
-        '@expect promises-context-param-missing
+        '@expect promises-missing-context-param
         promises.onFinally(promises.resolve(1), sub()
         end sub, context)
-        '@expect promises-context-param-missing
+        '@expect promises-missing-context-param
         promises.chain(promises.resolve(1), context).then(sub(value) end sub)
-        '@expect promises-context-param-missing
+        '@expect promises-missing-context-param
         promises.chain(promises.resolve(1), context).finally(sub() end sub)
     end function
 
-    @it("promises-extra-callback-param: no context passed, callback asks for one")
+    @it("promises-extra-param: no context passed, callback asks for one")
     function _()
-        '@expect promises-extra-callback-param
+        '@expect promises-extra-param
         promises.onThen(promises.resolve(1), sub(value, extra)
         end sub)
-        '@expect promises-extra-callback-param
+        '@expect promises-extra-param
         promises.onFinally(promises.resolve(1), sub(extra)
         end sub)
-        '@expect promises-extra-callback-param
+        '@expect promises-extra-param
         promises.chain(promises.resolve(1)).catch(sub(error, extra) end sub)
     end function
 
@@ -48,13 +48,13 @@ class PromisesFixtureSpec extends rooibos.BaseTestSuite
         promises.chain(promises.resolve(1)).catch(sub() end sub)
     end function
 
-    @it("promises-chain-missing-to-promise: chain returned without .toPromise()")
+    @it("promises-missing-topromise: chain returned without .toPromise()")
     function _()
         return m.loadWithoutToPromise()
     end function
 
     function loadWithoutToPromise() as object
-        '@expect promises-chain-missing-to-promise
+        '@expect promises-missing-topromise
         return promises.chain(promises.resolve(1)).then(sub(value) end sub)
     end function
 

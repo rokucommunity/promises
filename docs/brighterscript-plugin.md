@@ -52,7 +52,7 @@ When the count is wrong the library still calls your callback, but it logs `[pro
 
 Everything below applies to the direct functions (`promises.onThen`, `onCatch`, `onFinally`) and to the chain API (`promises.chain(...).then/.catch/.finally`). Only inline `function`/`sub` callbacks are checked. A callback passed as a variable can't be checked statically, so it's skipped.
 
-### promises-context-param-missing: context passed, callback can't receive it
+### promises-missing-context-param: context passed, callback can't receive it
 
 ```brighterscript
 promises.onThen(promise, sub(response)
@@ -61,18 +61,18 @@ end sub, context)
 ```
 
 ```
-source/main.bs:5:38 - warning BSpromises-context-param-missing: 'promises.onThen' is given a context, but the callback can't receive it. Add `context`.
+source/main.bs:5:38 - warning BSpromises-missing-context-param: 'promises.onThen' is given a context, but the callback can't receive it. Add `context`.
 ```
 
 Fix: `sub(response, context)`. The same applies to the chain API when `chain()` was given a context:
 
 ```brighterscript
-promises.chain(promise, context).then(function(response)   ' promises-context-param-missing
+promises.chain(promise, context).then(function(response)   ' promises-missing-context-param
     print response
 end function)
 ```
 
-### promises-extra-callback-param: callback declares more parameters than are passed
+### promises-extra-param: callback declares more parameters than are passed
 
 ```brighterscript
 promises.onThen(promise, sub(response, ctx)   ' no context was passed, so ctx would be 0
@@ -92,13 +92,13 @@ end sub)
 
 Fix: `sub(value)`. This is the one `.finally` never triggers, because a `.finally` callback without context correctly takes zero parameters.
 
-### promises-chain-missing-to-promise: chain returned without `.toPromise()`
+### promises-missing-topromise: chain returned without `.toPromise()`
 
 `promises.chain()` and everything after it returns a chain builder, which is a plain associative array. It isn't a Promise node, so anything that observes or awaits the result breaks.
 
 ```brighterscript
 function loadData() as object
-    return promises.chain(fetchData()).then(function(result)   ' promises-chain-missing-to-promise
+    return promises.chain(fetchData()).then(function(result)   ' promises-missing-topromise
         return promises.resolve(result.items)
     end function)
 end function
@@ -131,9 +131,9 @@ Every diagnostic has a quick fix (the lightbulb in VS Code, or `Ctrl+.`). When a
 
 | Diagnostic | Quick fix |
 | --- | --- |
-| promises-context-param-missing | Add missing context parameter |
-| promises-chain-missing-to-promise | Add `.toPromise()` |
-| promises-extra-callback-param | Remove extra parameter(s) |
+| promises-missing-context-param | Add missing context parameter |
+| promises-missing-topromise | Add `.toPromise()` |
+| promises-extra-param | Remove extra parameter(s) |
 | promises-missing-value-param | Add missing `value` / `error` parameter |
 
 ## Editor help
@@ -148,22 +148,22 @@ Diagnostics are warnings, so they don't fail a build. To silence a diagnostic fo
 ```json
 {
     "diagnosticFilters": [
-        { "src": "source/legacy/**/*.bs", "codes": ["promises-context-param-missing", "promises-missing-value-param"] }
+        { "src": "source/legacy/**/*.bs", "codes": ["promises-missing-context-param", "promises-missing-value-param"] }
     ]
 }
 ```
 
 The command line prints a `BS` prefix in front of every plugin code (`BSpromises-...`). Leave it off in filters and comments.
 
-For a single line, use BrighterScript's comment: `' bs:disable-next-line: promises-extra-callback-param`.
+For a single line, use BrighterScript's comment: `' bs:disable-next-line: promises-extra-param`.
 
 ## Diagnostic reference
 
 | Diagnostic | Constant | Meaning |
 | --- | --- | --- |
-| `promises-context-param-missing` | `DiagnosticCode.ContextParamMissing` | Context passed, callback has no parameter for it |
-| `promises-chain-missing-to-promise` | `DiagnosticCode.ChainMissingToPromise` | Chain returned without `.toPromise()` |
-| `promises-extra-callback-param` | `DiagnosticCode.ExtraCallbackParam` | No context passed, callback declares extra parameter(s) |
+| `promises-missing-context-param` | `DiagnosticCode.MissingContextParam` | Context passed, callback has no parameter for it |
+| `promises-missing-topromise` | `DiagnosticCode.MissingToPromise` | Chain returned without `.toPromise()` |
+| `promises-extra-param` | `DiagnosticCode.ExtraParam` | No context passed, callback declares extra parameter(s) |
 | `promises-missing-value-param` | `DiagnosticCode.MissingValueParam` | `.then`/`.catch` callback (no context) declares no parameters |
 
 ## Limitations
