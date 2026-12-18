@@ -50,7 +50,7 @@ enum PromisesDiagnosticCode {
     /** A chain expression was returned without calling `.toPromise()` first. */
     MissingToPromise = 'promises-missing-topromise',
     /** No context was passed but the inline callback declares extra params (the library passes a placeholder `0`). */
-    ExtraParam = 'promises-extra-param',
+    UnexpectedParam = 'promises-unexpected-param',
     /** A `.then`/`.catch` callback without context declares no params, so it can't receive the value. */
     MissingValueParam = 'promises-missing-value-param',
 }
@@ -76,8 +76,8 @@ const DiagnosticMessages = {
     /**
      * @param displayName the function or method the callback was passed to
      */
-    extraParam: (displayName: string) => ({
-        code: PromisesDiagnosticCode.ExtraParam,
+    unexpectedParam: (displayName: string) => ({
+        code: PromisesDiagnosticCode.UnexpectedParam,
         message: `'${displayName}' has no context, so extra callback params get 0. Remove them or pass one.`
     }),
     missingToPromise: () => ({
@@ -198,7 +198,7 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
     const start = expected.length === 0 ? fn.leftParen.range?.end : fn.parameters[expected.length - 1].range?.end;
     const end = fn.rightParen.range?.start;
     return make(
-        DiagnosticMessages.extraParam(displayName),
+        DiagnosticMessages.unexpectedParam(displayName),
         start && end ? { remove: { start: start, end: end } } : undefined
     );
 }
@@ -266,7 +266,7 @@ const FIX_TITLES: Record<string, { one: (d: BsDiagnostic) => string; all: (count
         one: d => `Add missing '${d.data.newParams}' parameter`,
         all: n => `Add missing value parameter to all callbacks in file (${n})`
     },
-    [PromisesDiagnosticCode.ExtraParam]: {
+    [PromisesDiagnosticCode.UnexpectedParam]: {
         one: () => 'Remove extra parameter(s)',
         all: n => `Remove extra parameter(s) from all callbacks in file (${n})`
     },
@@ -514,7 +514,7 @@ namespace promisesPlugin {
     /** Emitted when context is passed but the callback has no parameter to receive it. */
     export const MISSING_CONTEXT_PARAM_CODE = PromisesDiagnosticCode.MissingContextParam;
     /** Emitted when the callback declares extra parameters that will never receive a value. */
-    export const EXTRA_PARAM_CODE = PromisesDiagnosticCode.ExtraParam;
+    export const UNEXPECTED_PARAM_CODE = PromisesDiagnosticCode.UnexpectedParam;
     /** Emitted when a `.then`/`.catch` callback without context declares no parameters. */
     export const MISSING_VALUE_PARAM_CODE = PromisesDiagnosticCode.MissingValueParam;
     export import DiagnosticCode = PromisesDiagnosticCode;

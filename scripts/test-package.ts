@@ -161,7 +161,7 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
             'promises-missing-context-param: context passed but callback can't receive it
             ${namespace}.onThen(p, sub(v)
             end sub, ctx)
-            'promises-extra-param: extra param with no context
+            'promises-unexpected-param: extra param with no context
             ${namespace}.chain(p).then(sub(v, extra)
             end sub)
             'promises-missing-value-param: flat function style, no params
@@ -184,7 +184,7 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
     const output = `${result.stdout}${result.stderr}`;
     console.log(output);
     const codes = [...output.matchAll(/plugin-check\.bs:\d+:\d+ - warning (?:BS)?(promises-[a-z-]+):/g)].map((m) => m[1]).sort();
-    assert.deepStrictEqual(codes, ['promises-extra-param', 'promises-missing-context-param', 'promises-missing-topromise', 'promises-missing-value-param'], `unexpected plugin diagnostics for ${namespace}:\n${output}`);
+    assert.deepStrictEqual(codes, ['promises-missing-context-param', 'promises-missing-topromise', 'promises-missing-value-param', 'promises-unexpected-param'], `unexpected plugin diagnostics for ${namespace}:\n${output}`);
     assert.ok(!/error BS/.exec(output), `unexpected compile errors for ${namespace}:\n${output}`);
 }
 

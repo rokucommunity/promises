@@ -8,7 +8,7 @@ const { RooibosPlugin } = require('rooibos-roku');
 
 const rootDir = path.resolve(__dirname, '../../.tmp/rootDir');
 const pluginCodes: string[] = Object.values(promisesPlugin.DiagnosticCode);
-const { missingContextParam, missingValueParam, extraParam, missingToPromise } = promisesPlugin.diagnosticMessages;
+const { missingContextParam, missingValueParam, unexpectedParam, missingToPromise } = promisesPlugin.diagnosticMessages;
 
 /**
  * Removes the leading newline and the indentation shared by every line, so a test's source can be indented with the test
@@ -112,13 +112,13 @@ describe('plugin in a Rooibos project', function() {
                 end class
             `);
             expect(getPluginDiagnostics()).to.eql([{
-                ...extraParam('promises.onThen'),
+                ...unexpectedParam('promises.onThen'),
                 range: util.createRange(5, 45, 5, 70)
             }, {
-                ...extraParam('promises.onFinally'),
+                ...unexpectedParam('promises.onFinally'),
                 range: util.createRange(6, 48, 6, 66)
             }, {
-                ...extraParam('.catch'),
+                ...unexpectedParam('.catch'),
                 range: util.createRange(7, 50, 7, 75)
             }]);
         });
@@ -225,7 +225,7 @@ describe('plugin in a Rooibos project', function() {
                 ...missingContextParam('rooibos.promises.onThen', 'context'),
                 range: util.createRange(6, 61, 6, 79)
             }, {
-                ...extraParam('rooibos.promises.onFinally'),
+                ...unexpectedParam('rooibos.promises.onFinally'),
                 range: util.createRange(7, 64, 7, 82)
             }, {
                 ...missingValueParam('.catch', 'error'),

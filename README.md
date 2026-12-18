@@ -226,7 +226,7 @@ It finds a ropm install automatically, including custom aliases. A few examples 
 promises.onThen(promise, sub(response)
 end sub, context)
 
-' promises-extra-param: no context is passed, but the callback asks for one
+' promises-unexpected-param: no context is passed, but the callback asks for one
 promises.chain(promise).then(sub(response, ctx)
 end sub)
 

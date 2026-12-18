@@ -306,85 +306,85 @@ describe('roku-promises-plugin', () => {
         });
     });
 
-    // ── promises-extra-param: extra callback params without context ───────────────────────
+    // ── promises-unexpected-param: extra callback params without context ───────────────────────
 
-    const EXTRA_PARAM_CODE = promisesPlugin.DiagnosticCode.ExtraParam;
+    const UNEXPECTED_PARAM_CODE = promisesPlugin.DiagnosticCode.UnexpectedParam;
 
-    function validateExtraParam(snippet: string) {
+    function validateUnexpectedParam(snippet: string) {
         program.setFile('source/test.bs', inSub(snippet));
         program.validate();
-        return program.getDiagnostics().filter(d => d.code === EXTRA_PARAM_CODE);
+        return program.getDiagnostics().filter(d => d.code === UNEXPECTED_PARAM_CODE);
     }
 
-    describe('promises-extra-param: extra callback params without context', () => {
+    describe('promises-unexpected-param: extra callback params without context', () => {
         it('no diagnostic when onThen callback has 1 param and no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.onThen(promise, function(value) end function)'
             )).to.be.empty;
         });
 
         it('no diagnostic when onFinally callback has 0 params and no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.onFinally(promise, function() end function)'
             )).to.be.empty;
         });
 
         it('no diagnostic when callback is a variable reference (not inline)', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.onThen(promise, myCallback)'
             )).to.be.empty;
         });
 
         it('warns when onThen callback has 2 params but no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.onThen(promise, function(value, ctx) end function)'
             )).to.have.lengthOf(1);
         });
 
         it('warns when onCatch callback has 2 params but no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.onCatch(promise, function(err, ctx) end function)'
             )).to.have.lengthOf(1);
         });
 
         it('warns when onFinally callback has 1 param but no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.onFinally(promise, function(ctx) end function)'
             )).to.have.lengthOf(1);
         });
 
         it('no diagnostic when .then callback has 1 param and chain has no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.chain(promise).then(function(value) end function)'
             )).to.be.empty;
         });
 
         it('warns when .then callback has 2 params but chain has no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.chain(promise).then(function(value, ctx) end function)'
             )).to.have.lengthOf(1);
         });
 
         it('warns when .catch callback has 2 params but chain has no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.chain(promise).catch(function(err, ctx) end function)'
             )).to.have.lengthOf(1);
         });
 
         it('warns when .finally callback has 1 param but chain has no context', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.chain(promise).finally(function(ctx) end function)'
             )).to.have.lengthOf(1);
         });
 
         it('treats an invalid-literal chain context as no context (still flags extra params)', () => {
-            expect(validateExtraParam(
+            expect(validateUnexpectedParam(
                 'promises.chain(promise, invalid).then(function(value, ctx) end function)'
             )).to.have.lengthOf(1);
         });
 
         it('diagnostic is a warning (the library recovers, but logs and passes a placeholder)', () => {
-            const diags = validateExtraParam(
+            const diags = validateUnexpectedParam(
                 'promises.onThen(promise, function(value, ctx) end function)'
             );
             expect(diags[0].severity).to.equal(DiagnosticSeverity.Warning);
@@ -631,12 +631,12 @@ describe('roku-promises-plugin', () => {
         });
     });
 
-    describe('code actions: promises-extra-param remove extra parameter', () => {
+    describe('code actions: promises-unexpected-param remove extra parameter', () => {
         it('offers "Remove extra parameter(s)" quick fix for onThen', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.onThen(promise, function(value, ctx) end function)'
             ));
-            const actions = codeActionsFor(EXTRA_PARAM_CODE);
+            const actions = codeActionsFor(UNEXPECTED_PARAM_CODE);
             const fix = actions.find(a => a.title === 'Remove extra parameter(s)');
             expect(fix).to.exist;
             expect(fix!.isPreferred).to.be.true;
@@ -647,7 +647,7 @@ describe('roku-promises-plugin', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.onFinally(promise, function(ctx) end function)'
             ));
-            const actions = codeActionsFor(EXTRA_PARAM_CODE);
+            const actions = codeActionsFor(UNEXPECTED_PARAM_CODE);
             const fix = actions.find(a => a.title === 'Remove extra parameter(s)');
             expect(fix).to.exist;
             expect(deleteCount(fix!)).to.equal(1);
@@ -657,28 +657,28 @@ describe('roku-promises-plugin', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.chain(promise).then(function(value, ctx) end function)'
             ));
-            const actions = codeActionsFor(EXTRA_PARAM_CODE);
+            const actions = codeActionsFor(UNEXPECTED_PARAM_CODE);
             const fix = actions.find(a => a.title === 'Remove extra parameter(s)');
             expect(fix).to.exist;
             expect(deleteCount(fix!)).to.equal(1);
         });
 
-        it('offers fix-all when multiple promises-extra-param diagnostics exist in the file', () => {
+        it('offers fix-all when multiple promises-unexpected-param diagnostics exist in the file', () => {
             program.setFile('source/test.bs', inSub(`
                 promises.onThen(promise, function(value, ctx) end function)
                 promises.onCatch(promise, function(err, ctx) end function)
             `));
-            const actions = codeActionsFor(EXTRA_PARAM_CODE);
+            const actions = codeActionsFor(UNEXPECTED_PARAM_CODE);
             const fixAll = actions.find(a => a.title.includes('in file (2)'));
             expect(fixAll).to.exist;
             expect(deleteCount(fixAll!)).to.equal(2);
         });
 
-        it('does not offer fix-all when only one promises-extra-param exists', () => {
+        it('does not offer fix-all when only one promises-unexpected-param exists', () => {
             program.setFile('source/test.bs', inSub(
                 'promises.onThen(promise, function(value, ctx) end function)'
             ));
-            const actions = codeActionsFor(EXTRA_PARAM_CODE);
+            const actions = codeActionsFor(UNEXPECTED_PARAM_CODE);
             const fixAll = actions.find(a => a.title.includes('in file ('));
             expect(fixAll).to.be.undefined;
         });
@@ -1026,19 +1026,19 @@ describe('roku-promises-plugin', () => {
             expect(remaining).to.be.empty;
         });
 
-        it('promises-extra-param: removes extra params from then and keeps the first', () => {
+        it('promises-unexpected-param: removes extra params from then and keeps the first', () => {
             const { fixed, remaining } = fixAndRevalidate(inSub('promises.onThen(promise, sub(value, a, b) end sub)'), /^Remove extra parameter\(s\)$/);
             expect(fixed).to.include('sub(value)');
             expect(remaining).to.be.empty;
         });
 
-        it('promises-extra-param: removes all params from finally', () => {
+        it('promises-unexpected-param: removes all params from finally', () => {
             const { fixed, remaining } = fixAndRevalidate(inSub('promises.onFinally(promise, sub(a) end sub)'), /^Remove extra parameter\(s\)$/);
             expect(fixed).to.include('sub()');
             expect(remaining).to.be.empty;
         });
 
-        it('promises-extra-param fix-all clears every diagnostic', () => {
+        it('promises-unexpected-param fix-all clears every diagnostic', () => {
             const { remaining } = fixAndRevalidate(inSub(`
                 promises.onThen(promise, sub(v, c) end sub)
                 promises.chain(promise).catch(sub(e, c) end sub).finally(sub(c) end sub)

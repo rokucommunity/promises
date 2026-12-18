@@ -72,7 +72,7 @@ promises.chain(promise, context).then(function(response)   ' promises-missing-co
 end function)
 ```
 
-### promises-extra-param: callback declares more parameters than are passed
+### promises-unexpected-param: callback declares more parameters than are passed
 
 ```brighterscript
 promises.onThen(promise, sub(response, ctx)   ' no context was passed, so ctx would be 0
@@ -133,7 +133,7 @@ Every diagnostic has a quick fix (the lightbulb in VS Code, or `Ctrl+.`). When a
 | --- | --- |
 | promises-missing-context-param | Add missing context parameter |
 | promises-missing-topromise | Add `.toPromise()` |
-| promises-extra-param | Remove extra parameter(s) |
+| promises-unexpected-param | Remove extra parameter(s) |
 | promises-missing-value-param | Add missing `value` / `error` parameter |
 
 ## Editor help
@@ -155,7 +155,7 @@ Diagnostics are warnings, so they don't fail a build. To silence a diagnostic fo
 
 The command line prints a `BS` prefix in front of every plugin code (`BSpromises-...`). Leave it off in filters and comments.
 
-For a single line, use BrighterScript's comment: `' bs:disable-next-line: promises-extra-param`.
+For a single line, use BrighterScript's comment: `' bs:disable-next-line: promises-unexpected-param`.
 
 ## Diagnostic reference
 
@@ -163,7 +163,7 @@ For a single line, use BrighterScript's comment: `' bs:disable-next-line: promis
 | --- | --- | --- |
 | `promises-missing-context-param` | `DiagnosticCode.MissingContextParam` | Context passed, callback has no parameter for it |
 | `promises-missing-topromise` | `DiagnosticCode.MissingToPromise` | Chain returned without `.toPromise()` |
-| `promises-extra-param` | `DiagnosticCode.ExtraParam` | No context passed, callback declares extra parameter(s) |
+| `promises-unexpected-param` | `DiagnosticCode.UnexpectedParam` | No context passed, callback declares extra parameter(s) |
 | `promises-missing-value-param` | `DiagnosticCode.MissingValueParam` | `.then`/`.catch` callback (no context) declares no parameters |
 
 ## Limitations
