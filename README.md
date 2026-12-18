@@ -208,6 +208,35 @@ end function
 ## How it works
 While the promise spec is interoperable with any other promise node created by other libraries, the `promises` namespace is the true magic of the @rokucommunity/promises library. We have several helper functions that enable you to chain multiple promises together, very much in the same way as javascript promises.
 
+## BrighterScript plugin
+The package includes an optional [BrighterScript](https://github.com/rokucommunity/brighterscript) plugin that checks your promise code as you compile. It flags callbacks with the wrong parameters (see [Callback parameters](#callback-parameters)) and chains returned without `.toPromise()`, and offers quick fixes, hover docs and callback snippets in VS Code.
+
+Add it to the `plugins` in your `bsconfig.json`:
+
+```json
+{
+    "plugins": ["@rokucommunity/promises"]
+}
+```
+
+It finds a ropm install automatically, including custom aliases. A few examples of what it flags:
+
+```brighterscript
+' promises-missing-context-param: context is passed, but the callback has no parameter for it
+promises.onThen(promise, sub(response)
+end sub, context)
+
+' promises-unexpected-param: no context is passed, but the callback asks for one
+promises.chain(promise).then(sub(response, ctx)
+end sub)
+
+' promises-missing-topromise: the chain builder is returned instead of a Promise
+return promises.chain(promise).then(sub(response)
+end sub)
+```
+
+See the [plugin guide](docs/brighterscript-plugin.md) for every diagnostic, the quick fixes, ropm alias options, and how to turn diagnostics off.
+
 ---
 
 ## Promises in Tasks

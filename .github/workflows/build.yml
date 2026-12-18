@@ -23,7 +23,9 @@ jobs:
           strategy: move
       - run: npm ci --cache .npm
       - run: npm run build
+      - run: npm run lint
       - run: npm run test
+      - run: npm run test-plugin
       - name: Upload coverage to Coveralls
         #upload coverage even when tests fail, so a red run still reports its numbers
         if: always()

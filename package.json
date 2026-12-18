@@ -6,7 +6,11 @@
   "description": "A Promise-like implementation for BrightScript/Roku",
   "scripts": {
     "preversion": "npm run build && npm run prepare-releases",
-    "build": "bsc",
+    "build": "bsc && npm run build-plugin",
+    "build-plugin": "tsc -p tsconfig.plugin.json",
+    "lint": "eslint \"plugin/src/**/*.ts\" \"scripts/**/*.ts\"",
+    "test-plugin": "mocha",
+    "test-plugin:watch": "mocha --watch",
     "build-tests": "bsc --project bsconfig.tests.json",
     "test": "rooibos --project bsconfig.tests.json",
     "test-package": "npx ts-node ./scripts/test-package.ts",
@@ -16,24 +20,59 @@
   },
   "devDependencies": {
     "@rokucommunity/bslint": "^0.8.49",
+    "@types/chai": "^4.3.20",
     "@types/fs-extra": "^11.0.1",
+    "@types/mocha": "^10.0.10",
     "@types/node": "^20.6.0",
+    "@types/source-map-support": "^0.5.10",
+    "@typescript-eslint/eslint-plugin": "^5.62.0",
+    "@typescript-eslint/parser": "^5.62.0",
     "audit-ci": "^7.1.0",
     "brighterscript": "^0.73.9",
+    "chai": "^4.5.0",
     "dotenv": "^16.3.1",
+    "eslint": "^8.57.1",
+    "eslint-import-resolver-typescript": "^3.10.1",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-jsdoc": "^39.9.1",
+    "eslint-plugin-no-only-tests": "^2.6.0",
     "fs-extra": "^11.1.1",
+    "mocha": "^11.8.0",
     "roku-deploy": "^3.18.5",
     "rooibos-roku": "^5.17.0",
     "ropm": "^0.11.12",
     "semver": "^7.7.2",
+    "source-map-support": "^0.5.21",
     "ts-node": "^10.9.1",
     "typescript": "^5.2.2"
+  },
+  "main": "plugin/dist/index.js",
+  "types": "plugin/dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./plugin/dist/index.d.ts",
+      "default": "./plugin/dist/index.js"
+    },
+    "./plugin": {
+      "types": "./plugin/dist/index.d.ts",
+      "default": "./plugin/dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist/components/Promise.xml",
     "dist/source/promises.brs",
-    "dist/source/promises.d.bs"
+    "dist/source/promises.d.bs",
+    "plugin/dist"
   ],
+  "peerDependencies": {
+    "brighterscript": ">=0.69.0"
+  },
+  "peerDependenciesMeta": {
+    "brighterscript": {
+      "optional": true
+    }
+  },
   "keywords": [
     "ropm",
     "roku",
@@ -49,5 +88,8 @@
   },
   "bugs": {
     "url": "https://github.com/rokucommunity/promises/issues"
+  },
+  "overrides": {
+    "serialize-javascript": "^7.1.5"
   }
 }
