@@ -46,8 +46,18 @@
     "ts-node": "^10.9.1",
     "typescript": "^5.2.2"
   },
+  "main": "plugin/dist/index.js",
+  "types": "plugin/dist/index.d.ts",
   "exports": {
-    "./plugin": "./plugin/dist/index.js"
+    ".": {
+      "types": "./plugin/dist/index.d.ts",
+      "default": "./plugin/dist/index.js"
+    },
+    "./plugin": {
+      "types": "./plugin/dist/index.d.ts",
+      "default": "./plugin/dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist/components/Promise.xml",

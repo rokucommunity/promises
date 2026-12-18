@@ -211,17 +211,11 @@ While the promise spec is interoperable with any other promise node created by o
 ## BrighterScript plugin
 The package includes an optional [BrighterScript](https://github.com/rokucommunity/brighterscript) plugin that checks your promise code as you compile. It flags callbacks with the wrong parameters (see [Callback parameters](#callback-parameters)) and chains returned without `.toPromise()`, and offers quick fixes, hover docs and callback snippets in VS Code.
 
-Add a plugin file to your project root, for example `bsplugin-promises.js`:
-
-```js
-module.exports = require('@rokucommunity/promises/plugin')();
-```
-
-Then reference it in `bsconfig.json`:
+Add it to the `plugins` in your `bsconfig.json`:
 
 ```json
 {
-    "plugins": ["./bsplugin-promises.js"]
+    "plugins": ["@rokucommunity/promises"]
 }
 ```
 

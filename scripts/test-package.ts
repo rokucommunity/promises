@@ -97,7 +97,7 @@ function run() {
         stdio: 'inherit'
     });
 
-    verifyPlugin(testProjectDir, 'rokucommunity.promises', '@rokucommunity/promises');
+    verifyPlugin(testProjectDir, 'rokucommunity.promises', '@rokucommunity/promises', false);
 
     testCustomAlias();
 }
@@ -119,7 +119,7 @@ function testCustomAlias() {
         diagnosticFilters: [{ 'src': 'source/roku_modules/**/*.bs', 'codes': [1001] }]
     });
     verifyRopmOnlyCopiedRokuFiles(aliasProjectDir);
-    verifyPlugin(aliasProjectDir, 'myprom', 'myprom');
+    verifyPlugin(aliasProjectDir, 'myprom', 'myprom', true);
 }
 
 /**
@@ -145,14 +145,15 @@ function verifyRopmOnlyCopiedRokuFiles(projectDir: string) {
  * namespace (the dotted namespace, the flat `ns_fn` style, and `.toPromise()`), but leaves correct code alone.
  * @param projectDir the project the package was installed into
  * @param namespace the ropm namespace the package was installed under, e.g. `rokucommunity.promises` or `myprom`
- * @param npmName the folder name in `node_modules` the plugin is required from (an aliased install uses the alias)
+ * @param npmName the folder name in `node_modules` the plugin is loaded from (an aliased install uses the alias)
+ * @param useLoaderFile true to load through a `bsplugin-*.js` file (needed to pass options), false to list the package name in `plugins`
  */
-function verifyPlugin(projectDir: string, namespace: string, npmName: string) {
+function verifyPlugin(projectDir: string, namespace: string, npmName: string, useLoaderFile: boolean) {
     const flat = namespace.replace(/\./g, '_');
-    fsExtra.outputFileSync(`${projectDir}/bsplugin-promises.js`, `module.exports = require('${npmName}/plugin')();`);
+    fsExtra.outputFileSync(`${projectDir}/bsplugin-promises.js`, `module.exports = require('${npmName}')();`);
     const bsconfigPath = `${projectDir}/bsconfig.json`;
     const bsconfig = fsExtra.readJsonSync(bsconfigPath);
-    bsconfig.plugins = ['./bsplugin-promises.js'];
+    bsconfig.plugins = [useLoaderFile ? './bsplugin-promises.js' : npmName];
     fsExtra.outputJsonSync(bsconfigPath, bsconfig);
 
     fsExtra.outputFileSync(`${projectDir}/source/plugin-check.bs`, `

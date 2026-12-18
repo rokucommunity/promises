@@ -6,21 +6,15 @@
 
 You need BrighterScript 0.65 or newer in your project, plus `@rokucommunity/promises` installed from npm (for example through [ropm](https://github.com/rokucommunity/ropm)).
 
-**1. Create a plugin file** in your project root, for example `bsplugin-promises.js`:
-
-```js
-module.exports = require('@rokucommunity/promises/plugin')();
-```
-
-**2. Add it to `bsconfig.json`:**
+Add the package to `plugins` in your `bsconfig.json`:
 
 ```json
 {
-    "plugins": ["./bsplugin-promises.js"]
+    "plugins": ["@rokucommunity/promises"]
 }
 ```
 
-Run `npx bsc` (or reload VS Code) and the diagnostics show up. There is nothing else to configure for most projects.
+Run `npx bsc` (or reload VS Code) and the diagnostics show up. There is nothing else to configure for most projects. The package works as a plugin and as the promise library at once; ropm ignores the plugin and only copies the Roku files.
 
 ### How it finds the library
 
@@ -34,14 +28,16 @@ The plugin recognizes calls through any of these names:
 
 For ropm installs it detects the name by looking for `source/roku_modules/<name>/promises.brs` in your project. Matching is case-insensitive, like BrightScript.
 
-> **Using an alias?** An aliased install lives in `node_modules` under the alias, so require the plugin from there: `require('myProm/plugin')` instead of `require('@rokucommunity/promises/plugin')`.
+> **Using an alias?** An aliased install lives in `node_modules` under the alias, so list that name instead: `"plugins": ["myProm"]`.
 
-If your layout is unusual, pass the name yourself. A list works too:
+If your layout is unusual, pass the name yourself. That needs a small loader file in your project, for example `bsplugin-promises.js`:
 
 ```js
-module.exports = require('@rokucommunity/promises/plugin')({ alias: 'myProm' });
-module.exports = require('@rokucommunity/promises/plugin')({ alias: ['myProm', 'other'] });
+module.exports = require('@rokucommunity/promises')({ alias: 'myProm' });
+// or several: { alias: ['myProm', 'other'] }
 ```
+
+Then point `bsconfig.json` at the file: `"plugins": ["./bsplugin-promises.js"]`.
 
 ## What it flags
 

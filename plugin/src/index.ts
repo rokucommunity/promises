@@ -35,7 +35,7 @@ import {
  * (e.g. non-standard install layout) supply the alias explicitly:
  *
  * ```js
- * module.exports = require('@rokucommunity/promises/plugin')({ alias: 'myPromises' });
+ * module.exports = require('@rokucommunity/promises')({ alias: 'myPromises' });
  * ```
  */
 interface PromisesPluginOptions {
@@ -428,8 +428,11 @@ function detectNamespaces(program: Program, options: PromisesPluginOptions): str
  * BrighterScript plugin that catches common @rokucommunity/promises mistakes at compile time.
  *
  * ```json
- * { "plugins": ["./bsplugin-promises.js"] }
+ * { "plugins": ["@rokucommunity/promises"] }
  * ```
+ *
+ * BrighterScript calls this factory with its own `{ version }` object. That has no `alias` key, so it behaves
+ * like calling it with no options.
  */
 function promisesPlugin(options: PromisesPluginOptions = {}): Plugin {
     let namespaces: string[] = [DEFAULT_NAMESPACE];
