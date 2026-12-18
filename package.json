@@ -8,7 +8,7 @@
     "preversion": "npm run build && npm run prepare-releases",
     "build": "bsc && npm run build-plugin",
     "build-plugin": "tsc -p tsconfig.plugin.json",
-    "lint": "eslint \"plugin/**/*.ts\" \"scripts/**/*.ts\"",
+    "lint": "eslint \"plugin/src/**/*.ts\" \"scripts/**/*.ts\"",
     "test-plugin": "mocha",
     "test-plugin:watch": "mocha --watch",
     "build-tests": "bsc --project bsconfig.tests.json",
@@ -47,13 +47,13 @@
     "typescript": "^5.2.2"
   },
   "exports": {
-    "./plugin": "./dist-plugin/index.js"
+    "./plugin": "./plugin/dist/index.js"
   },
   "files": [
     "dist/components/Promise.xml",
     "dist/source/promises.brs",
     "dist/source/promises.d.bs",
-    "dist-plugin"
+    "plugin/dist"
   ],
   "peerDependencies": {
     "brighterscript": ">=0.65.0"

@@ -1,0 +1,83 @@
+' Fixture for the plugin tests: a Rooibos spec that uses the library as the `promises` namespace
+' (the way this repo's own tests do).
+'
+' Each line marked `'@expect CODE` must produce that diagnostic on the line directly below it,
+' and no other line in this file may produce one.
+
+@suite("promises fixture")
+class PromisesFixtureSpec extends rooibos.BaseTestSuite
+
+    @describe("should be flagged")
+
+    @it("PRMS1001: context passed, callback has no parameter for it")
+    function _()
+        context = { count: 0 }
+        '@expect PRMS1001
+        promises.onThen(promises.resolve(1), sub(value)
+        end sub, context)
+        '@expect PRMS1001
+        promises.onCatch(promises.reject("x"), sub(error)
+        end sub, context)
+        '@expect PRMS1001
+        promises.onFinally(promises.resolve(1), sub()
+        end sub, context)
+        '@expect PRMS1001
+        promises.chain(promises.resolve(1), context).then(sub(value) end sub)
+        '@expect PRMS1001
+        promises.chain(promises.resolve(1), context).finally(sub() end sub)
+    end function
+
+    @it("PRMS1003: no context passed, callback asks for one")
+    function _()
+        '@expect PRMS1003
+        promises.onThen(promises.resolve(1), sub(value, extra)
+        end sub)
+        '@expect PRMS1003
+        promises.onFinally(promises.resolve(1), sub(extra)
+        end sub)
+        '@expect PRMS1003
+        promises.chain(promises.resolve(1)).catch(sub(error, extra) end sub)
+    end function
+
+    @it("PRMS1004: .then/.catch callback with no parameters")
+    function _()
+        '@expect PRMS1004
+        promises.onThen(promises.resolve(1), sub()
+        end sub)
+        '@expect PRMS1004
+        promises.chain(promises.resolve(1)).catch(sub() end sub)
+    end function
+
+    @it("PRMS1002: chain returned without .toPromise()")
+    function _()
+        return m.loadWithoutToPromise()
+    end function
+
+    function loadWithoutToPromise() as object
+        '@expect PRMS1002
+        return promises.chain(promises.resolve(1)).then(sub(value) end sub)
+    end function
+
+    @describe("must not be flagged")
+
+    @it("correct usage")
+    function _()
+        context = { count: 0 }
+        promises.onThen(promises.resolve(1), sub(value, context) end sub, context)
+        promises.onThen(promises.resolve(1), sub(value) end sub)
+        promises.onCatch(promises.reject("x"), sub(error, context) end sub, context)
+        promises.onFinally(promises.resolve(1), sub(context) end sub, context)
+        promises.onFinally(promises.resolve(1), sub() end sub)
+        promises.chain(promises.resolve(1), context).then(sub(value, context) end sub).finally(sub(context) end sub).toPromise()
+        promises.chain(promises.resolve(1)).then(sub(value) end sub).catch(sub(error) end sub).finally(sub() end sub).toPromise()
+        callback = sub(value)
+        end sub
+        promises.onThen(promises.resolve(1), callback, context)
+        promises.onThen(promises.resolve(1), sub(value) end sub, invalid)
+    end function
+
+    function returnsPromiseNode() as object
+        return promises.chain(promises.resolve(1)).then(sub(value) end sub).toPromise()
+    end function
+
+end class

@@ -16,7 +16,7 @@
     },
     "include": [
         "scripts/**/*.ts",
-        "plugin/**/*.ts"
+        "plugin/src/**/*.ts"
     ],
     "ts-node": {
         "transpileOnly": true

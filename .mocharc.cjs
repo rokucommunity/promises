@@ -1,6 +1,6 @@
 const nodeVersion = +process.versions.node.split('.')[0];
 const config = {
-    spec: 'plugin/**/*.spec.ts',
+    spec: 'plugin/src/**/*.spec.ts',
     require: [
         'source-map-support/register',
         'ts-node/register'

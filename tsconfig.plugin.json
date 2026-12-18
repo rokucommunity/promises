@@ -1,7 +1,7 @@
 {
     "compilerOptions": {
-        "outDir": "./dist-plugin",
-        "rootDir": "./plugin",
+        "outDir": "./plugin/dist",
+        "rootDir": "./plugin/src",
         "module": "commonjs",
         "target": "es2018",
         "lib": ["esnext"],
@@ -13,9 +13,9 @@
         "resolveJsonModule": true
     },
     "include": [
-        "plugin/**/*.ts"
+        "plugin/src/**/*.ts"
     ],
     "exclude": [
-        "plugin/**/*.spec.ts"
+        "plugin/src/**/*.spec.ts"
     ]
 }
