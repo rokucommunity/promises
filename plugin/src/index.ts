@@ -55,6 +55,37 @@ enum PromisesDiagnosticCode {
     MissingValueParam = 'promises-missing-value-param',
 }
 
+/** The code and message of every diagnostic the plugin reports, so tests can build the exact diagnostics they expect. */
+const DiagnosticMessages = {
+    /**
+     * @param displayName the function or method that was given a context (i.e. `promises.onThen`, `.then`)
+     * @param missingParams the parameters to add (i.e. `context`, `value, context`)
+     */
+    missingContextParam: (displayName: string, missingParams: string) => ({
+        code: PromisesDiagnosticCode.MissingContextParam,
+        message: `'${displayName}' is given a context, but the callback can't receive it. Add \`${missingParams}\`.`
+    }),
+    /**
+     * @param displayName the function or method the callback was passed to
+     * @param valueName `value` for `.then` callbacks, `error` for `.catch` callbacks
+     */
+    missingValueParam: (displayName: string, valueName: string) => ({
+        code: PromisesDiagnosticCode.MissingValueParam,
+        message: `'${displayName}' callbacks are called with the ${valueName}. Add a \`${valueName}\` parameter.`
+    }),
+    /**
+     * @param displayName the function or method the callback was passed to
+     */
+    extraParam: (displayName: string) => ({
+        code: PromisesDiagnosticCode.ExtraParam,
+        message: `'${displayName}' has no context, so extra callback params get 0. Remove them or pass one.`
+    }),
+    missingToPromise: () => ({
+        code: PromisesDiagnosticCode.MissingToPromise,
+        message: `Chain returned without '.toPromise()'. Add it to return a Promise node.`
+    })
+};
+
 const DEFAULT_NAMESPACE = 'promises';
 const SOURCE = 'promises';
 
@@ -141,13 +172,12 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
     }
     const missing = expected.slice(actual).join(', ');
 
-    const make = (code: PromisesDiagnosticCode, message: string, fix: FixEdit | undefined): BsDiagnostic => ({
+    const make = (codeAndMessage: { code: PromisesDiagnosticCode; message: string }, fix: FixEdit | undefined): BsDiagnostic => ({
+        ...codeAndMessage,
         file: file,
         range: fn.range,
         severity: DiagnosticSeverity.Warning,
         source: SOURCE,
-        code: code,
-        message: message,
         data: { fix: fix, newParams: missing }
     });
 
@@ -157,8 +187,8 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
         const text = (actual === 0 ? '' : ', ') + missing;
         const fix = anchor ? { insert: { position: anchor, text: text } } : undefined;
         return hasContext
-            ? make(PromisesDiagnosticCode.MissingContextParam, `'${displayName}' is given a context, but the callback can't receive it. Add \`${missing}\`.`, fix)
-            : make(PromisesDiagnosticCode.MissingValueParam, `'${displayName}' callbacks are called with the ${valueName}. Add a \`${valueName}\` parameter.`, fix);
+            ? make(DiagnosticMessages.missingContextParam(displayName, missing), fix)
+            : make(DiagnosticMessages.missingValueParam(displayName, valueName), fix);
     }
 
     if (hasContext) {
@@ -168,8 +198,7 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
     const start = expected.length === 0 ? fn.leftParen.range?.end : fn.parameters[expected.length - 1].range?.end;
     const end = fn.rightParen.range?.start;
     return make(
-        PromisesDiagnosticCode.ExtraParam,
-        `'${displayName}' has no context, so extra callback params get 0. Remove them or pass one.`,
+        DiagnosticMessages.extraParam(displayName),
         start && end ? { remove: { start: start, end: end } } : undefined
     );
 }
@@ -208,12 +237,11 @@ function checkFile(file: BscFile, namespaces: string[]): void {
         ReturnStatement: (node) => {
             if (node.value && node.range && findChainRoot(node.value, namespaces)) {
                 diagnostics.push({
+                    ...DiagnosticMessages.missingToPromise(),
                     file: file,
                     range: node.range,
                     severity: DiagnosticSeverity.Warning,
                     source: SOURCE,
-                    code: PromisesDiagnosticCode.MissingToPromise,
-                    message: `Chain returned without '.toPromise()'. Add it to return a Promise node.`,
                     data: { fix: node.value.range ? { insert: { position: node.value.range.end, text: '.toPromise()' } } : undefined }
                 });
             }
@@ -490,6 +518,8 @@ namespace promisesPlugin {
     /** Emitted when a `.then`/`.catch` callback without context declares no parameters. */
     export const MISSING_VALUE_PARAM_CODE = PromisesDiagnosticCode.MissingValueParam;
     export import DiagnosticCode = PromisesDiagnosticCode;
+    /** The code and message of each diagnostic, for building expected diagnostics in tests */
+    export const diagnosticMessages = DiagnosticMessages;
     export type Options = PromisesPluginOptions;
 }
 
