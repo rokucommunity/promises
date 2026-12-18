@@ -4,7 +4,7 @@
 
 ## Install
 
-You need BrighterScript 0.65 or newer in your project, plus `@rokucommunity/promises` installed from npm (for example through [ropm](https://github.com/rokucommunity/ropm)).
+You need BrighterScript 0.69 or newer in your project, plus `@rokucommunity/promises` installed from npm (for example through [ropm](https://github.com/rokucommunity/ropm)).
 
 Add the package to `plugins` in your `bsconfig.json`:
 
@@ -52,7 +52,7 @@ When the count is wrong the library still calls your callback, but it logs `[pro
 
 Everything below applies to the direct functions (`promises.onThen`, `onCatch`, `onFinally`) and to the chain API (`promises.chain(...).then/.catch/.finally`). Only inline `function`/`sub` callbacks are checked. A callback passed as a variable can't be checked statically, so it's skipped.
 
-### PRMS1001: context passed, callback can't receive it
+### promises-context-param-missing: context passed, callback can't receive it
 
 ```brighterscript
 promises.onThen(promise, sub(response)
@@ -61,19 +61,18 @@ end sub, context)
 ```
 
 ```
-source/main.bs:5:38 - warning BSPRMS1001: 'promises.onThen' was called with a context argument, but the
-inline callback has no parameter to receive it ... Add a second parameter to receive it (e.g. `function(value, context)`).
+source/main.bs:5:38 - warning BSpromises-context-param-missing: 'promises.onThen' is given a context, but the callback can't receive it. Add `context`.
 ```
 
 Fix: `sub(response, context)`. The same applies to the chain API when `chain()` was given a context:
 
 ```brighterscript
-promises.chain(promise, context).then(function(response)   ' PRMS1001
+promises.chain(promise, context).then(function(response)   ' promises-context-param-missing
     print response
 end function)
 ```
 
-### PRMS1003: callback declares more parameters than are passed
+### promises-extra-callback-param: callback declares more parameters than are passed
 
 ```brighterscript
 promises.onThen(promise, sub(response, ctx)   ' no context was passed, so ctx would be 0
@@ -83,7 +82,7 @@ end sub)
 
 Fix: remove `ctx`, or pass a context as the third argument.
 
-### PRMS1004: `.then` / `.catch` callback with no parameters
+### promises-missing-value-param: `.then` / `.catch` callback with no parameters
 
 ```brighterscript
 promises.chain(promise).then(sub()   ' the value is always passed
@@ -93,13 +92,13 @@ end sub)
 
 Fix: `sub(value)`. This is the one `.finally` never triggers, because a `.finally` callback without context correctly takes zero parameters.
 
-### PRMS1002: chain returned without `.toPromise()`
+### promises-chain-missing-to-promise: chain returned without `.toPromise()`
 
 `promises.chain()` and everything after it returns a chain builder, which is a plain associative array. It isn't a Promise node, so anything that observes or awaits the result breaks.
 
 ```brighterscript
 function loadData() as object
-    return promises.chain(fetchData()).then(function(result)   ' PRMS1002
+    return promises.chain(fetchData()).then(function(result)   ' promises-chain-missing-to-promise
         return promises.resolve(result.items)
     end function)
 end function
@@ -132,10 +131,10 @@ Every diagnostic has a quick fix (the lightbulb in VS Code, or `Ctrl+.`). When a
 
 | Diagnostic | Quick fix |
 | --- | --- |
-| PRMS1001 | Add missing context parameter |
-| PRMS1002 | Add `.toPromise()` |
-| PRMS1003 | Remove extra parameter(s) |
-| PRMS1004 | Add missing `value` / `error` parameter |
+| promises-context-param-missing | Add missing context parameter |
+| promises-chain-missing-to-promise | Add `.toPromise()` |
+| promises-extra-callback-param | Remove extra parameter(s) |
+| promises-missing-value-param | Add missing `value` / `error` parameter |
 
 ## Editor help
 
@@ -144,26 +143,28 @@ Every diagnostic has a quick fix (the lightbulb in VS Code, or `Ctrl+.`). When a
 
 ## Turning diagnostics off
 
-Diagnostics are warnings, so they don't fail a build. To silence a code for some files, use `diagnosticFilters`:
+Diagnostics are warnings, so they don't fail a build. To silence a diagnostic for some files, use `diagnosticFilters`:
 
 ```json
 {
     "diagnosticFilters": [
-        { "src": "source/legacy/**/*.bs", "codes": ["PRMS1001", "PRMS1004"] }
+        { "src": "source/legacy/**/*.bs", "codes": ["promises-context-param-missing", "promises-missing-value-param"] }
     ]
 }
 ```
 
-For a single line, use BrighterScript's comment: `' bs:disable-next-line: PRMS1003`.
+The command line prints a `BS` prefix in front of every plugin code (`BSpromises-...`). Leave it off in filters and comments.
+
+For a single line, use BrighterScript's comment: `' bs:disable-next-line: promises-extra-callback-param`.
 
 ## Diagnostic reference
 
-| Code | Constant | Meaning |
+| Diagnostic | Constant | Meaning |
 | --- | --- | --- |
-| `PRMS1001` | `DiagnosticCode.ContextParamMissing` | Context passed, callback has no parameter for it |
-| `PRMS1002` | `DiagnosticCode.ChainMissingToPromise` | Chain returned without `.toPromise()` |
-| `PRMS1003` | `DiagnosticCode.ExtraCallbackParam` | No context passed, callback declares extra parameter(s) |
-| `PRMS1004` | `DiagnosticCode.MissingValueParam` | `.then`/`.catch` callback (no context) declares no parameters |
+| `promises-context-param-missing` | `DiagnosticCode.ContextParamMissing` | Context passed, callback has no parameter for it |
+| `promises-chain-missing-to-promise` | `DiagnosticCode.ChainMissingToPromise` | Chain returned without `.toPromise()` |
+| `promises-extra-callback-param` | `DiagnosticCode.ExtraCallbackParam` | No context passed, callback declares extra parameter(s) |
+| `promises-missing-value-param` | `DiagnosticCode.MissingValueParam` | `.then`/`.catch` callback (no context) declares no parameters |
 
 ## Limitations
 

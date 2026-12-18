@@ -46,17 +46,17 @@ interface PromisesPluginOptions {
 /** Diagnostic codes emitted by the promises plugin. */
 enum PromisesDiagnosticCode {
     /** A context argument was passed but the inline callback has no parameter to receive it. */
-    ContextParamMissing = 'PRMS1001',
+    ContextParamMissing = 'promises-context-param-missing',
     /** A chain expression was returned without calling `.toPromise()` first. */
-    ChainMissingToPromise = 'PRMS1002',
+    ChainMissingToPromise = 'promises-chain-missing-to-promise',
     /** No context was passed but the inline callback declares extra params (the library passes a placeholder `0`). */
-    ExtraCallbackParam = 'PRMS1003',
+    ExtraCallbackParam = 'promises-extra-callback-param',
     /** A `.then`/`.catch` callback without context declares no params, so it can't receive the value. */
-    MissingValueParam = 'PRMS1004',
+    MissingValueParam = 'promises-missing-value-param',
 }
 
 const DEFAULT_NAMESPACE = 'promises';
-const SOURCE = 'roku-promises-plugin';
+const SOURCE = 'promises';
 
 type ListenerKind = 'then' | 'catch' | 'finally';
 
@@ -139,6 +139,7 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
     if (actual === expected.length || !fn.range) {
         return undefined;
     }
+    const missing = expected.slice(actual).join(', ');
 
     const make = (code: PromisesDiagnosticCode, message: string, fix: FixEdit | undefined): BsDiagnostic => ({
         file: file,
@@ -147,17 +148,17 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
         source: SOURCE,
         code: code,
         message: message,
-        data: { fix: fix, newParams: expected.slice(actual).join(', ') }
+        data: { fix: fix, newParams: missing }
     });
 
     if (actual < expected.length) {
         // add the missing params right after the last existing one (or just inside the parens)
         const anchor = actual === 0 ? fn.leftParen.range?.end : fn.parameters[actual - 1].range?.end;
-        const text = (actual === 0 ? '' : ', ') + expected.slice(actual).join(', ');
+        const text = (actual === 0 ? '' : ', ') + missing;
         const fix = anchor ? { insert: { position: anchor, text: text } } : undefined;
         return hasContext
-            ? make(PromisesDiagnosticCode.ContextParamMissing, `'${displayName}' was called with a context argument, but the inline callback has no parameter to receive it, so the library will log a [promises.error] and call it again without the context. Add ${kind === 'finally' ? 'a first' : 'a second'} parameter to receive it (e.g. \`${kind === 'finally' ? 'sub(context)' : 'function(value, context)'}\`).`, fix)
-            : make(PromisesDiagnosticCode.MissingValueParam, `'${displayName}' callback declares no parameters, but it is always called with the ${kind === 'catch' ? 'rejection reason' : 'resolved value'} first. The library will log a [promises.error] and retry the call with fewer arguments. Add a \`${valueName}\` parameter (e.g. \`function(${valueName})\`).`, fix);
+            ? make(PromisesDiagnosticCode.ContextParamMissing, `'${displayName}' is given a context, but the callback can't receive it. Add \`${missing}\`.`, fix)
+            : make(PromisesDiagnosticCode.MissingValueParam, `'${displayName}' callbacks are called with the ${valueName}. Add a \`${valueName}\` parameter.`, fix);
     }
 
     if (hasContext) {
@@ -168,7 +169,7 @@ function checkCallback(file: BscFile, displayName: string, kind: ListenerKind, f
     const end = fn.rightParen.range?.start;
     return make(
         PromisesDiagnosticCode.ExtraCallbackParam,
-        `'${displayName}' does not pass a context argument, but the inline callback declares extra parameter(s) that will not receive a real value. The library will log a [promises.error], retry the call, and pass a placeholder 0 for the extra parameter(s). Remove them or pass a context argument.`,
+        `'${displayName}' has no context, so extra callback params get 0. Remove them or pass one.`,
         start && end ? { remove: { start: start, end: end } } : undefined
     );
 }
@@ -212,7 +213,7 @@ function checkFile(file: BscFile, namespaces: string[]): void {
                     severity: DiagnosticSeverity.Warning,
                     source: SOURCE,
                     code: PromisesDiagnosticCode.ChainMissingToPromise,
-                    message: `Chain result returned without '.toPromise()'. The chain builder is not a Promise node — add '.toPromise()' at the end to return the underlying Promise.`,
+                    message: `Chain returned without '.toPromise()'. Add it to return a Promise node.`,
                     data: { fix: node.value.range ? { insert: { position: node.value.range.end, text: '.toPromise()' } } : undefined }
                 });
             }

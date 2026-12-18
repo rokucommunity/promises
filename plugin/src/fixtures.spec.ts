@@ -21,7 +21,7 @@ function listFiles(dir: string): string[] {
 function readExpectations(source: string): string[] {
     const expected: string[] = [];
     source.split(/\r?\n/).forEach((line, index) => {
-        const code = /^\s*'@expect (PRMS\d+)\s*$/.exec(line)?.[1];
+        const code = /^\s*'@expect (promises-[a-z-]+)\s*$/.exec(line)?.[1];
         if (code) {
             expected.push(`${index + 1}:${code}`);
         }

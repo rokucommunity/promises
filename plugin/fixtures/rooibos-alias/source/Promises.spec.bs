@@ -9,52 +9,52 @@ class RooibosPromisesFixtureSpec extends rooibos.BaseTestSuite
 
     @describe("should be flagged")
 
-    @it("PRMS1001: context passed, callback has no parameter for it")
+    @it("promises-context-param-missing: context passed, callback has no parameter for it")
     function _()
         context = { count: 0 }
-        '@expect PRMS1001
+        '@expect promises-context-param-missing
         rooibos.promises.onThen(rooibos.promises.resolve(1), sub(value)
         end sub, context)
-        '@expect PRMS1001
+        '@expect promises-context-param-missing
         rooibos.promises.onCatch(rooibos.promises.reject("x"), sub(error)
         end sub, context)
-        '@expect PRMS1001
+        '@expect promises-context-param-missing
         rooibos.promises.onFinally(rooibos.promises.resolve(1), sub()
         end sub, context)
-        '@expect PRMS1001
+        '@expect promises-context-param-missing
         rooibos.promises.chain(rooibos.promises.resolve(1), context).then(sub(value) end sub)
-        '@expect PRMS1001
+        '@expect promises-context-param-missing
         rooibos.promises.chain(rooibos.promises.resolve(1), context).finally(sub() end sub)
     end function
 
-    @it("PRMS1003: no context passed, callback asks for one")
+    @it("promises-extra-callback-param: no context passed, callback asks for one")
     function _()
-        '@expect PRMS1003
+        '@expect promises-extra-callback-param
         rooibos.promises.onThen(rooibos.promises.resolve(1), sub(value, extra)
         end sub)
-        '@expect PRMS1003
+        '@expect promises-extra-callback-param
         rooibos.promises.onFinally(rooibos.promises.resolve(1), sub(extra)
         end sub)
-        '@expect PRMS1003
+        '@expect promises-extra-callback-param
         rooibos.promises.chain(rooibos.promises.resolve(1)).catch(sub(error, extra) end sub)
     end function
 
-    @it("PRMS1004: .then/.catch callback with no parameters")
+    @it("promises-missing-value-param: .then/.catch callback with no parameters")
     function _()
-        '@expect PRMS1004
+        '@expect promises-missing-value-param
         rooibos.promises.onThen(rooibos.promises.resolve(1), sub()
         end sub)
-        '@expect PRMS1004
+        '@expect promises-missing-value-param
         rooibos.promises.chain(rooibos.promises.resolve(1)).catch(sub() end sub)
     end function
 
-    @it("PRMS1002: chain returned without .toPromise()")
+    @it("promises-chain-missing-to-promise: chain returned without .toPromise()")
     function _()
         return m.loadWithoutToPromise()
     end function
 
     function loadWithoutToPromise() as object
-        '@expect PRMS1002
+        '@expect promises-chain-missing-to-promise
         return rooibos.promises.chain(rooibos.promises.resolve(1)).then(sub(value) end sub)
     end function
 

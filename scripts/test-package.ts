@@ -158,13 +158,13 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
 
     fsExtra.outputFileSync(`${projectDir}/source/plugin-check.bs`, `
         sub pluginCheck(p as object, ctx as object)
-            'PRMS1001: context passed but callback can't receive it
+            'promises-context-param-missing: context passed but callback can't receive it
             ${namespace}.onThen(p, sub(v)
             end sub, ctx)
-            'PRMS1003: extra param with no context
+            'promises-extra-callback-param: extra param with no context
             ${namespace}.chain(p).then(sub(v, extra)
             end sub)
-            'PRMS1004: flat function style, no params
+            'promises-missing-value-param: flat function style, no params
             ${flat}_onCatch(p, sub()
             end sub)
             'correct usage must not be flagged
@@ -174,7 +174,7 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
             end sub)
         end sub
         function pluginCheckReturn(p as object) as object
-            'PRMS1002: chain returned without .toPromise()
+            'promises-chain-missing-to-promise: chain returned without .toPromise()
             return ${namespace}.chain(p).then(sub(v)
             end sub)
         end function
@@ -183,8 +183,8 @@ function verifyPlugin(projectDir: string, namespace: string, npmName: string, us
     const result = spawnSync('npx', ['bsc', '--loglevel', 'warn'], { cwd: projectDir, encoding: 'utf8', shell: true });
     const output = `${result.stdout}${result.stderr}`;
     console.log(output);
-    const codes = [...output.matchAll(/plugin-check\.bs:\d+:\d+ - warning BS(PRMS\d+)/g)].map((m) => m[1]).sort();
-    assert.deepStrictEqual(codes, ['PRMS1001', 'PRMS1002', 'PRMS1003', 'PRMS1004'], `unexpected plugin diagnostics for ${namespace}:\n${output}`);
+    const codes = [...output.matchAll(/plugin-check\.bs:\d+:\d+ - warning (?:BS)?(promises-[a-z-]+):/g)].map((m) => m[1]).sort();
+    assert.deepStrictEqual(codes, ['promises-chain-missing-to-promise', 'promises-context-param-missing', 'promises-extra-callback-param', 'promises-missing-value-param'], `unexpected plugin diagnostics for ${namespace}:\n${output}`);
     assert.ok(!/error BS/.exec(output), `unexpected compile errors for ${namespace}:\n${output}`);
 }
 
