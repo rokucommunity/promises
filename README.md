@@ -205,6 +205,27 @@ end function
 
 ```
 
+### Keep the owning node alive until the chain settles
+Promise callbacks run in the scope of the node that registered them. When the last reference to that node goes away, SceneGraph destroys the node along with its timers and observers, so any chain it started never finishes. The callbacks don't run, and promises that only that node would have settled stay pending forever. This is normal SceneGraph behavior: a plain `Timer` started by the node dies the same way.
+
+A reference from the node's own `m` does not count. Something outside the node has to hold it, such as a parent in the scene tree, a field on another node, or a variable in the caller.
+
+```brighterscript
+' in the parent component
+sub loadDetails()
+    m.details = createObject("roSGNode", "DetailsLoader")
+    promise = m.details@.load()
+
+    ' if this were a local variable instead of `m.details`, the node could be destroyed
+    ' before `load()` finished, and `promise` would never settle
+    promises.chain(promise).then(function(result)
+        m.details = invalid ' safe to release it now
+    end function)
+end sub
+```
+
+The same applies when you remove a node from the scene tree while its work is still in flight. That is usually what you want when a screen closes, since the callbacks would otherwise update UI that's gone. If the work must finish anyway, keep a reference to the node until the chain settles, or run the work in a task or another node that stays alive.
+
 ## How it works
 While the promise spec is interoperable with any other promise node created by other libraries, the `promises` namespace is the true magic of the @rokucommunity/promises library. We have several helper functions that enable you to chain multiple promises together, very much in the same way as javascript promises.
 
